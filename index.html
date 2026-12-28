@@ -150,14 +150,38 @@
   #msg b { color: #ffffff; font-weight: 900; text-shadow: 0 0 16px rgba(60, 200, 255, 0.85); }
   #msg .msg-sub { display: block; font-size: 0.62em; font-weight: 600; color: #93b8dd; margin-top: 2px; }
 
-  #pip {
+  #pipWrap {
     flex: 0 0 auto; width: clamp(92px, 11.5vw, 176px);
+    display: flex; flex-direction: column; gap: clamp(3px, 0.5vh, 6px); align-items: stretch;
+  }
+  #camAdjust { display: flex; flex-direction: column; gap: clamp(3px, 0.5vh, 6px); pointer-events: auto; }
+  .cam-btn {
+    border: 0; cursor: pointer; font-weight: 800;
+    border-radius: 10px;
+    padding: clamp(4px, 0.7vh, 10px) 4px;
+    font-size: clamp(10px, 1.05vw, 17px);
+    color: #cfefff; background: rgba(8, 24, 54, 0.85);
+    box-shadow: 0 0 0 1.5px rgba(90, 190, 255, 0.45) inset, 0 4px 14px rgba(0, 0, 20, 0.5);
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    white-space: nowrap;
+    transition: transform 0.08s, background 0.15s, color 0.15s;
+    touch-action: manipulation;
+  }
+  .cam-btn:hover { background: rgba(16, 44, 96, 0.92); }
+  .cam-btn:active { transform: scale(0.95); }
+  .cam-btn.on {
+    color: #03213c; background: linear-gradient(180deg, #a2f3ff, #2ec8ff);
+    box-shadow: 0 0 0 1.5px rgba(170, 242, 255, 0.6) inset, 0 0 16px rgba(60, 200, 255, 0.55);
+  }
+  #pip {
+    width: 100%;
     border-radius: 12px; overflow: hidden;
     box-shadow: 0 0 0 2px rgba(90, 220, 255, 0.62), 0 0 22px rgba(30, 160, 255, 0.5);
     background: #020814;
   }
   .pip-frame { position: relative; width: 100%; aspect-ratio: 4 / 3; background: #03102a; overflow: hidden; }
-  #camVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #camVideo { position: absolute; left: 50%; top: 50%; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; transform: translate(-50%, -50%) scaleX(-1); }
+  #camVideo.swap { width: 75%; height: 133.3333%; }
   #pipCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .pip-cap {
     font-size: clamp(8px, 0.92vw, 12px); line-height: 1.15; text-align: center;
@@ -402,12 +426,18 @@
   <div id="bottomDock" hidden>
     <div id="msgRow">
       <div id="msg"></div>
-      <div id="pip" hidden>
-        <div class="pip-frame">
-          <video id="camVideo" playsinline muted autoplay></video>
-          <canvas id="pipCanvas" width="160" height="120"></canvas>
+      <div id="pipWrap">
+        <div id="camAdjust" hidden>
+          <button id="btn-rot" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <span id="rotDeg">0°</span></button>
+          <button id="btn-mirror" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
         </div>
-        <div class="pip-cap">🔒 기기 안에서만 분석 · 서버 전송 없음</div>
+        <div id="pip" hidden>
+          <div class="pip-frame">
+            <video id="camVideo" playsinline muted autoplay></video>
+            <canvas id="pipCanvas" width="160" height="120"></canvas>
+          </div>
+          <div class="pip-cap">🔒 기기 안에서만 분석 · 서버 전송 없음</div>
+        </div>
       </div>
     </div>
     <div id="scoreboard" class="glass"></div>
@@ -438,6 +468,13 @@
             <button type="button" data-sens="low">낮음</button>
             <button type="button" data-sens="normal" class="active">보통</button>
             <button type="button" data-sens="high">높음</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <div class="opt-label">카메라 화면</div>
+          <div class="seg" id="cam-options">
+            <button id="btn-rot-start" type="button" aria-label="카메라 화면 회전">↻ <span id="rotDegStart">0°</span></button>
+            <button id="btn-mirror-start" type="button" class="active" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
           </div>
         </div>
       </div>
@@ -544,6 +581,11 @@
     normal: { threshold: 2.8, aimGain: 1.0,  aimSmooth: 0.22, swingGain: 1.0 },
     high:   { threshold: 1.9, aimGain: 1.12, aimSmooth: 0.30, swingGain: 0.9 }
   };
+
+  /* Camera view transform (rotation 0/90/180/270 clockwise + horizontal mirror) */
+  var CAM_ROTS = [0, 90, 180, 270];
+  var camRot = 0;
+  var camMirror = true;
 
   /* ================================================================== *
    *  Game state
@@ -975,6 +1017,7 @@
     var showPip = inPlay && G.input === 'camera' && cam.running && s !== 'pause';
     $('pip').hidden = !showPip;
     if (s === 'menu' || s === 'result') { hideBanner(); }
+    syncCamAdjustUI();
     updateMsg();
   }
 
@@ -1406,13 +1449,15 @@
   }
 
   function saveSettings() {
-    writeStore(LS_SETTINGS, JSON.stringify({ mode: G.mode, sens: G.sens }));
+    writeStore(LS_SETTINGS, JSON.stringify({ mode: G.mode, sens: G.sens, camRot: camRot, camMirror: camMirror }));
   }
   function syncSettingsUI() {
     var mb = document.querySelectorAll('#mode-options button');
     for (var i = 0; i < mb.length; i++) mb[i].classList.toggle('active', mb[i].getAttribute('data-mode') === G.mode);
     var sb = document.querySelectorAll('#sens-options button');
     for (var j = 0; j < sb.length; j++) sb[j].classList.toggle('active', sb[j].getAttribute('data-sens') === G.sens);
+    var rotBtn = $('btn-rot-start');
+    if (rotBtn) rotBtn.classList.toggle('active', camRot !== 0);
   }
 
   function setBusy(busy) {
@@ -1503,16 +1548,86 @@
     return '카메라를 시작할 수 없어요.';
   }
 
+  function camSwap() { return camRot === 90 || camRot === 270; }
+
+  function resetCamMotion() {
+    if (!cam.prev) return;
+    cam.hasPrev = false;
+    cam.trail = [];
+    cam.eS = 0; cam.base = 0; cam.energy = 0; cam.cyVel = 0;
+    cam.armed = false;
+    cam.cooldownUntil = performance.now() + 450;
+  }
+
+  function applyCamView(resetMotion) {
+    var v = $('camVideo');
+    v.classList.toggle('swap', camSwap());
+    v.style.transform = 'translate(-50%, -50%) scaleX(' + (camMirror ? -1 : 1) + ') rotate(' + camRot + 'deg)';
+    if (resetMotion) resetCamMotion();
+    syncCamAdjustUI();
+  }
+
+  function syncCamAdjustUI() {
+    var deg = camRot + '°';
+    var ids = ['rotDeg', 'rotDegStart'];
+    for (var i = 0; i < ids.length; i++) { var el = $(ids[i]); if (el) el.textContent = deg; }
+    var next = CAM_ROTS[(CAM_ROTS.indexOf(camRot) + 1) % CAM_ROTS.length];
+    var rotBtns = [$('btn-rot'), $('btn-rot-start')];
+    for (var r = 0; r < rotBtns.length; r++) {
+      if (!rotBtns[r]) continue;
+      rotBtns[r].classList.toggle('on', camRot !== 0);
+      rotBtns[r].classList.toggle('active', camRot !== 0);
+      rotBtns[r].setAttribute('aria-label', '카메라 화면 회전 — 현재 ' + deg + ', 누르면 ' + next + '°');
+    }
+    var mirBtns = [$('btn-mirror'), $('btn-mirror-start')];
+    for (var m = 0; m < mirBtns.length; m++) {
+      if (!mirBtns[m]) continue;
+      mirBtns[m].classList.toggle('on', camMirror);
+      mirBtns[m].classList.toggle('active', camMirror);
+      mirBtns[m].setAttribute('aria-pressed', camMirror ? 'true' : 'false');
+    }
+    var showAdjust = G.input === 'camera' && cam.running && (G.state === 'aim' || G.state === 'rolling' || G.state === 'settle');
+    $('camAdjust').hidden = !showAdjust;
+  }
+
+  function rotateCameraView() {
+    camRot = (camRot + 90) % 360;
+    applyCamView(true);
+    saveSettings();
+    syncSettingsUI();
+  }
+
+  function toggleCameraMirror() {
+    camMirror = !camMirror;
+    applyCamView(true);
+    saveSettings();
+    syncSettingsUI();
+  }
+
+  // Draw the raw camera frame into the analysis canvas using the same
+  // rotate-then-mirror order as the CSS preview transform.
+  function drawCameraFrame(ctx, cw, ch, v) {
+    var swap = camSwap();
+    ctx.save();
+    try {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.translate(cw / 2, ch / 2);
+      if (camMirror) ctx.scale(-1, 1);
+      if (camRot) ctx.rotate(camRot * Math.PI / 180);
+      var dw = swap ? ch : cw;
+      var dh = swap ? cw : ch;
+      ctx.drawImage(v, -dw / 2, -dh / 2, dw, dh);
+    } finally {
+      ctx.restore();
+    }
+  }
+
   function analyzeCamera(dt, now) {
     if (!cam.running || G.input !== 'camera') return;
     var v = $('camVideo');
     if (v.readyState < 2 || !v.videoWidth) return;
-    camCtx.setTransform(1, 0, 0, 1, 0, 0);
-    camCtx.clearRect(0, 0, 160, 120);
-    camCtx.save();
-    camCtx.translate(160, 0); camCtx.scale(-1, 1);
-    camCtx.drawImage(v, 0, 0, 160, 120);
-    camCtx.restore();
+    drawCameraFrame(camCtx, 160, 120, v);
     var data = camCtx.getImageData(0, 0, 160, 120).data;
     var cur = cam.cur, prev = cam.prev;
     var sum = 0, sx = 0, sy = 0;
@@ -1552,7 +1667,7 @@
     var cfg = SENS[G.sens];
     var TH = cfg.threshold;
 
-    if (!cam.armed && cam.eS < TH * 0.45) cam.armed = true;
+    if (!cam.armed && now >= cam.cooldownUntil && cam.eS < TH * 0.45) cam.armed = true;
 
     // aim: centroid X → ball start X
     if (G.state === 'aim' && !G.drag) {
@@ -1587,17 +1702,25 @@
   function drawPipOverlay(TH) {
     var c = pipCtx;
     c.clearRect(0, 0, 160, 120);
-    // motion trail
+    // Motion trail: map oriented-frame normalized coords to the PiP frame box
+    // with the same object-fit: cover geometry as the rotated preview <video>.
     var tr = cam.trail;
     if (tr.length > 1) {
+      var v = $('camVideo');
+      var vw = v.videoWidth || 4, vh = v.videoHeight || 3;
+      var swap = camSwap();
+      var VW = swap ? vh : vw, VH = swap ? vw : vh;
+      var scv = Math.max(160 / VW, 120 / VH);
+      var dw = VW * scv, dh = VH * scv;
+      var dx = (160 - dw) / 2, dy = (120 - dh) / 2;
       c.lineWidth = 2; c.lineCap = 'round'; c.strokeStyle = 'rgba(80, 232, 255, 0.9)';
       c.beginPath();
-      c.moveTo(tr[0].x * 160, tr[0].y * 120);
-      for (var i = 1; i < tr.length; i++) c.lineTo(tr[i].x * 160, tr[i].y * 120);
+      c.moveTo(dx + tr[0].x * dw, dy + tr[0].y * dh);
+      for (var i = 1; i < tr.length; i++) c.lineTo(dx + tr[i].x * dw, dy + tr[i].y * dh);
       c.stroke();
       var last = tr[tr.length - 1];
       c.fillStyle = '#fff36e';
-      c.beginPath(); c.arc(last.x * 160, last.y * 120, 4, 0, TAU); c.fill();
+      c.beginPath(); c.arc(dx + last.x * dw, dy + last.y * dh, 4, 0, TAU); c.fill();
     }
     // aim guide
     var ax = ((G.aimX / AIM_LIMIT) * 0.5 + 0.5) * 160;
@@ -2373,6 +2496,11 @@
     G.sens = s; syncSettingsUI(); saveSettings(); ensureAudio(); sfxClick();
   });
 
+  $('btn-rot').addEventListener('click', function () { ensureAudio(); rotateCameraView(); sfxClick(); });
+  $('btn-rot-start').addEventListener('click', function () { ensureAudio(); rotateCameraView(); sfxClick(); });
+  $('btn-mirror').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfxClick(); });
+  $('btn-mirror-start').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfxClick(); });
+
   $('btn-camera').addEventListener('click', function () { startWithCamera(); });
   $('btn-drag').addEventListener('click', function () {
     ensureAudio(); sfxClick();
@@ -2419,7 +2547,7 @@
           players: G.players.map(function (p, i) { return { name: p.name, frames: p.frames.map(function (f) { return f.slice(); }), total: sc[i].total, cums: sc[i].cums.slice() }; }),
           best: G.best, newRecord: G.newRecord,
           banner: document.getElementById('banner').classList.contains('show') ? document.getElementById('banner').textContent : '',
-          camera: { running: cam.running, status: cam.status, energy: cam.eS, base: cam.base, cx: cam.cxS, cy: cam.cyS, cyVel: cam.cyVel, armed: cam.armed, trail: cam.trail.length, error: cam.errorMsg },
+          camera: { running: cam.running, status: cam.status, energy: cam.eS, base: cam.base, cx: cam.cxS, cy: cam.cyS, cyVel: cam.cyVel, armed: cam.armed, trail: cam.trail.length, error: cam.errorMsg, rot: camRot, mirror: camMirror },
           timeScale: G.timeScale,
           lastThrow: G.lastThrow,
           pipVisible: !document.getElementById('pip').hidden
@@ -2449,8 +2577,11 @@
         var o = JSON.parse(st);
         if (o.mode === 'solo' || o.mode === 'duo') G.mode = o.mode;
         if (o.sens && SENS[o.sens]) G.sens = o.sens;
+        if (CAM_ROTS.indexOf(Number(o.camRot)) >= 0) camRot = Number(o.camRot);
+        if (typeof o.camMirror === 'boolean') camMirror = o.camMirror;
       } catch (e) {}
     }
+    applyCamView(false);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       $('camHint').textContent = '이 브라우저에서는 카메라를 지원하지 않아요 — 드래그·스페이스바 모드를 이용해 주세요.';
     }
