@@ -187,6 +187,35 @@
     font-size: clamp(8px, 0.92vw, 12px); line-height: 1.15; text-align: center;
     padding: 3px 3px; color: #bfe9ff; background: rgba(4, 16, 38, 0.94); font-weight: 700;
   }
+  .pip-legend {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    color: #9ec6e6; font-weight: 800; font-size: 0.92em; white-space: nowrap;
+  }
+  .pip-legend .lg {
+    display: inline-block; width: 4px; height: 9px; border-radius: 1px; flex: 0 0 auto;
+  }
+  .pip-legend .lg-base { background: #ff4d6d; }
+  .pip-legend .lg-th { background: #ffffff; }
+  .pip-status {
+    display: block; margin: 0 0 2px;
+    padding: 2px 4px; border-radius: 7px;
+    font-size: clamp(9px, 0.95vw, 13px); font-weight: 900; line-height: 1.16;
+    text-align: center; white-space: normal; word-break: keep-all;
+    pointer-events: none;
+    background: rgba(4, 16, 38, 0.92); color: #bfe6ff;
+    box-shadow: 0 0 0 1px rgba(90, 200, 255, 0.35) inset;
+    transition: background 0.12s, color 0.12s;
+  }
+  .pip-status.wait { color: #cfeaff; background: rgba(8, 26, 56, 0.86); }
+  .pip-status.ready {
+    color: #062b12; background: linear-gradient(180deg, #b3ffcc, #35e07b);
+    box-shadow: 0 0 14px rgba(60, 255, 140, 0.6);
+  }
+  .pip-status.hit {
+    color: #2a1400; background: linear-gradient(180deg, #ffe98a, #ffb52e);
+    box-shadow: 0 0 16px rgba(255, 190, 60, 0.75);
+  }
+  .pip-status.roll { color: #d8eeff; background: rgba(8, 26, 56, 0.86); }
 
   #scoreboard { padding: clamp(3px, 0.5vh, 7px) clamp(4px, 0.6vw, 10px); border-radius: 14px; overflow: hidden; }
   .sb-row {
@@ -436,7 +465,11 @@
             <video id="camVideo" playsinline muted autoplay></video>
             <canvas id="pipCanvas" width="160" height="120"></canvas>
           </div>
-          <div class="pip-cap">🔒 기기 안에서만 분석 · 서버 전송 없음</div>
+          <div class="pip-cap">
+            <div class="pip-status wait" id="pipStatus" aria-live="polite">조준 중…</div>
+            <div class="pip-legend"><span class="lg lg-base"></span>바탕 <span class="lg lg-th"></span>기준</div>
+            <div>🔒 기기 안에서만 분석</div>
+          </div>
         </div>
       </div>
     </div>
@@ -577,9 +610,9 @@
   var PIN_DRAW_ORDER = [6, 7, 8, 9, 3, 4, 5, 1, 2, 0];
 
   var SENS = {
-    low:    { threshold: 4.2, aimGain: 0.85, aimSmooth: 0.16, swingGain: 1.15 },
-    normal: { threshold: 2.8, aimGain: 1.0,  aimSmooth: 0.22, swingGain: 1.0 },
-    high:   { threshold: 1.9, aimGain: 1.12, aimSmooth: 0.30, swingGain: 0.9 }
+    low:    { threshold: 3.4, aimGain: 0.85, aimSmooth: 0.16, swingGain: 1.15 },
+    normal: { threshold: 2.1, aimGain: 1.0,  aimSmooth: 0.22, swingGain: 1.0 },
+    high:   { threshold: 1.6, aimGain: 1.12, aimSmooth: 0.30, swingGain: 0.9 }
   };
 
   /* Camera view transform (rotation 0/90/180/270 clockwise + horizontal mirror) */
@@ -1031,7 +1064,7 @@
     if (G.state !== 'aim') { el.innerHTML = ''; return; }
     if (G.input === 'camera') {
       el.innerHTML = '손을 <b>좌우로</b> 움직여 위치를 맞추고, <b>앞으로 크게 스윙!</b>' +
-        '<span class="msg-sub">또는 화면을 위로 스와이프 / ← → + Space</span>';
+        '<span class="msg-sub">PiP에 <b>준비됨 ✅</b>이 뜨면 팔을 앞으로 뻗거나 위로 휘두르세요 · ← → + Space</span>';
     } else {
       el.innerHTML = '화면을 <b>위로 스와이프!</b>' +
         '<span class="msg-sub">← → 위치 · Space 길게 눌렀다 놓기 · ↑ 빠른 투구</span>';
@@ -1077,6 +1110,10 @@
     G.armAt = performance.now() + (armDelay == null ? 700 : armDelay);
     cam.armed = cam.eS < (SENS[G.sens].threshold * 1.1);
     cam.cooldownUntil = 0;
+    cam.calmSince = 0;
+    cam.quietSince = performance.now();
+    cam.spikeSince = 0;
+    cam.prevES = cam.eS;
     setState('aim');
     updateTurnBox();
     updateScoreboard();
@@ -1479,9 +1516,10 @@
   var cam = {
     stream: null, running: false, status: 'off', errorMsg: '', starting: false,
     prev: null, cur: null, hasPrev: false,
-    energy: 0, eS: 0, base: 0,
+    energy: 0, eS: 0, base: 0, prevES: 0,
     cx: 80, cy: 60, cxS: 80, cyS: 60, cyVel: 0, prevCyS: 60,
     trail: [], armed: true, cooldownUntil: 0, lastThrowAt: 0,
+    calmSince: 0, quietSince: 0, spikeSince: 0, statusKey: '', statusText: '', lastTrigger: null,
     start: function () {
       var self = this;
       var v = $('camVideo');
@@ -1514,9 +1552,11 @@
         self.prev = new Float32Array(160 * 120);
         self.cur = new Float32Array(160 * 120);
         self.hasPrev = false;
-        self.trail = []; self.eS = 0; self.base = 0; self.energy = 0;
+        self.trail = []; self.eS = 0; self.base = 0; self.energy = 0; self.prevES = 0;
         self.cx = 80; self.cxS = 80; self.cy = 60; self.cyS = 60; self.prevCyS = 60; self.cyVel = 0;
-        self.armed = true; self.cooldownUntil = 0;
+        self.armed = true; self.cooldownUntil = 0; self.lastThrowAt = 0;
+        self.calmSince = 0; self.quietSince = performance.now(); self.spikeSince = 0;
+        self.statusKey = ''; self.statusText = '';
         return true;
       }).catch(function (err) {
         self.errorMsg = cameraErrorText(err);
@@ -1552,11 +1592,15 @@
 
   function resetCamMotion() {
     if (!cam.prev) return;
+    var now = performance.now();
     cam.hasPrev = false;
     cam.trail = [];
-    cam.eS = 0; cam.base = 0; cam.energy = 0; cam.cyVel = 0;
+    cam.eS = 0; cam.base = 0; cam.energy = 0; cam.cyVel = 0; cam.prevES = 0;
     cam.armed = false;
-    cam.cooldownUntil = performance.now() + 450;
+    cam.cooldownUntil = now + 450;
+    cam.calmSince = 0;
+    cam.quietSince = now;
+    cam.spikeSince = 0;
   }
 
   function applyCamView(resetMotion) {
@@ -1649,8 +1693,10 @@
 
     var e = sum / (160 * 120);
     cam.energy = e;
+    var prevES = cam.eS;
     cam.eS = lerp(cam.eS, e, 0.5);
-    cam.base = lerp(cam.base, cam.eS, 0.035);
+    var riseAmt = cam.eS - prevES;
+    cam.prevES = prevES;
 
     if (sum > 0) {
       var ncx = sx / sum, ncy = sy / sum;
@@ -1667,7 +1713,38 @@
     var cfg = SENS[G.sens];
     var TH = cfg.threshold;
 
-    if (!cam.armed && now >= cam.cooldownUntil && cam.eS < TH * 0.45) cam.armed = true;
+    // Adaptive baseline: very slow, and in aim it only follows energy below
+    // the threshold, so aim sway / wind-up never raises it. A persistent high
+    // floor (>0.6s) is still absorbed, so a noisy room cannot lock the game.
+    if (G.state === 'aim') {
+      if (cam.eS < TH) {
+        cam.spikeSince = 0;
+        cam.base = lerp(cam.base, cam.eS, 0.025);
+      } else {
+        if (!cam.spikeSince) cam.spikeSince = now;
+        if (now - cam.spikeSince > 600) cam.base = lerp(cam.base, cam.eS, 0.012);
+      }
+    }
+    var needE = cam.base * 1.35 + TH * 0.25;
+    var spikeFloor = Math.max(TH * 1.15, needE);
+    var isSpike = cam.eS > spikeFloor;
+    if (isSpike) cam.quietSince = now;
+    var calmTh = Math.max(TH * 0.75, cam.base * 1.35 + 0.6);
+    var calm = cam.eS < calmTh;
+
+    // Re-arm gate. Keeps the post-rotation 450ms cooldown. After it, arm
+    // when calm has held for 550ms (so a rotation cannot misfire inside
+    // 900ms) or when no spike happened for 1100ms (so background noise
+    // never leaves the trigger disarmed forever).
+    if (!cam.armed && now >= cam.cooldownUntil) {
+      if (calm) {
+        if (!cam.calmSince) cam.calmSince = now;
+        if (now - cam.calmSince >= 550) cam.armed = true;
+      } else {
+        cam.calmSince = 0;
+      }
+      if (!cam.armed && now - cam.quietSince >= 1100) cam.armed = true;
+    }
 
     // aim: centroid X → ball start X
     if (G.state === 'aim' && !G.drag) {
@@ -1675,11 +1752,14 @@
       G.aimX = clamp(lerp(G.aimX, tx, cfg.aimSmooth), -AIM_LIMIT, AIM_LIMIT);
     }
 
-    // throw trigger: big energy spike + upward swing
+    // throw trigger: upward swing (cyVel < -14) OR a big energy surge that
+    // clears the baseline-relative threshold — this catches a forward push /
+    // arm extension toward the camera (centroid near centre or lower, cyVel≈0).
     if (G.state === 'aim' && now > G.armAt && now > cam.cooldownUntil) {
-      if (cam.armed && cam.eS > TH && cam.eS > cam.base * 2.0 + TH * 0.35) {
-        var upward = (cam.cyVel < -22) || (cam.cyS < 60 && cam.eS > TH * 1.25);
-        if (upward) {
+      if (cam.armed && cam.eS > TH && cam.eS > needE) {
+        var upward = (cam.cyVel < -14) || (cam.cyS < 60 && cam.eS > TH * 1.25);
+        var surging = (cam.eS > TH * 1.15) || (riseAmt > TH * 0.5 && cam.eS > TH * 1.05);
+        if (upward || surging) {
           var tr = cam.trail;
           var anchor = tr.length >= 10 ? tr[tr.length - 10] : (tr[0] || { x: cam.cxS / 160, y: cam.cyS / 120 });
           var recent = tr.length >= 3 ? tr[tr.length - 3] : anchor;
@@ -1691,12 +1771,34 @@
           var hook = clamp(dxVel * 1.1, -0.85, 0.85) * cfg.swingGain;
           cam.armed = false;
           cam.cooldownUntil = now + 350;
+          cam.calmSince = 0;
+          cam.spikeSince = 0;
           cam.lastThrowAt = now;
+          cam.lastTrigger = { eS: cam.eS, base: cam.base, need: needE, cy: cam.cyS, cyVel: cam.cyVel, rise: riseAmt, upward: upward, surging: surging, at: now };
           throwBall({ x: G.aimX, angle: angle, speed: speed, hook: hook, source: 'camera' });
         }
       }
     }
     drawPipOverlay(TH);
+    updatePipStatus(now, TH);
+  }
+
+  var pipStatusEl = $('pipStatus');
+  function updatePipStatus(now, TH) {
+    if (!pipStatusEl) return;
+    var cls, txt;
+    if (cam.lastThrowAt > 0 && now - cam.lastThrowAt < 1400) { cls = 'hit'; txt = '감지됨! 🎳'; }
+    else if (G.state !== 'aim') { cls = 'roll'; txt = '투구 중…'; }
+    else if (!cam.armed) { cls = 'wait'; txt = '조준 중…'; }
+    else if (cam.eS > TH * 0.95 && cam.eS > cam.base * 1.35 + 0.2) { cls = 'hit'; txt = '스윙 감지 중… 🔥'; }
+    else { cls = 'ready'; txt = '준비됨 ✅ 팔을 앞으로 스윙!'; }
+    cam.statusText = txt;
+    var key = cls + '|' + txt;
+    if (cam.statusKey !== key) {
+      cam.statusKey = key;
+      pipStatusEl.className = 'pip-status ' + cls;
+      pipStatusEl.textContent = txt;
+    }
   }
 
   function drawPipOverlay(TH) {
@@ -1726,15 +1828,30 @@
     var ax = ((G.aimX / AIM_LIMIT) * 0.5 + 0.5) * 160;
     c.strokeStyle = 'rgba(120, 255, 180, 0.92)';
     c.setLineDash([4, 3]); c.lineWidth = 1.6;
-    c.beginPath(); c.moveTo(ax, 116); c.lineTo(ax, 90); c.stroke();
+    c.beginPath(); c.moveTo(ax, 99); c.lineTo(ax, 78); c.stroke();
     c.setLineDash([]);
-    // energy meter
-    c.fillStyle = 'rgba(0, 0, 0, 0.5)'; c.fillRect(0, 112, 160, 8);
-    var ratio = clamp(cam.eS / (TH * 2.4), 0, 1);
-    c.fillStyle = cam.eS > TH ? '#ffd23f' : '#25e0ff';
-    c.fillRect(0, 112, 160 * ratio, 8);
-    var tx = clamp((TH / (TH * 2.4)) * 160, 1, 159);
-    c.fillStyle = '#ff4d6d'; c.fillRect(tx - 1, 109, 2, 14);
+    // energy meter: thicker bar, white = throw threshold, red = baseline
+    var maxE = TH * 2.4;
+    var gx = 4, gw = 152, gy = 109, gh = 8;
+    c.fillStyle = 'rgba(0, 0, 0, 0.62)'; c.fillRect(0, 99, 160, 21);
+    c.fillStyle = 'rgba(255, 255, 255, 0.14)'; c.fillRect(gx, gy, gw, gh);
+    var ratio = clamp(cam.eS / maxE, 0, 1);
+    var col = cam.eS > TH ? '#ffd23f' : (cam.eS > TH * 0.6 ? '#7dffb0' : '#25e0ff');
+    c.fillStyle = col; c.fillRect(gx, gy, gw * ratio, gh);
+    if (cam.eS > TH) {
+      c.strokeStyle = 'rgba(255, 210, 63, 0.95)'; c.lineWidth = 1.5;
+      c.strokeRect(gx - 0.75, gy - 0.75, gw + 1.5, gh + 1.5);
+    }
+    // baseline marker (red)
+    var bx = gx + clamp(cam.base / maxE, 0, 1) * gw;
+    c.fillStyle = '#ff4d6d';
+    c.fillRect(bx - 1.5, gy - 4, 3, gh + 8);
+    c.beginPath(); c.moveTo(bx - 4, gy - 5); c.lineTo(bx + 4, gy - 5); c.lineTo(bx, gy - 1); c.closePath(); c.fill();
+    // throw threshold marker (white)
+    var tx = gx + clamp(TH / maxE, 0, 1) * gw;
+    c.fillStyle = '#ffffff';
+    c.fillRect(tx - 1, gy - 3, 2, gh + 6);
+    c.beginPath(); c.moveTo(tx - 3.5, gy - 4); c.lineTo(tx + 3.5, gy - 4); c.lineTo(tx, gy); c.closePath(); c.fill();
   }
 
   async function startWithCamera() {
@@ -2547,7 +2664,7 @@
           players: G.players.map(function (p, i) { return { name: p.name, frames: p.frames.map(function (f) { return f.slice(); }), total: sc[i].total, cums: sc[i].cums.slice() }; }),
           best: G.best, newRecord: G.newRecord,
           banner: document.getElementById('banner').classList.contains('show') ? document.getElementById('banner').textContent : '',
-          camera: { running: cam.running, status: cam.status, energy: cam.eS, base: cam.base, cx: cam.cxS, cy: cam.cyS, cyVel: cam.cyVel, armed: cam.armed, trail: cam.trail.length, error: cam.errorMsg, rot: camRot, mirror: camMirror },
+          camera: { running: cam.running, status: cam.status, energy: cam.eS, rawEnergy: cam.energy, base: cam.base, cx: cam.cxS, cy: cam.cyS, cyVel: cam.cyVel, armed: cam.armed, trail: cam.trail.length, error: cam.errorMsg, rot: camRot, mirror: camMirror, threshold: SENS[G.sens].threshold, need: cam.base * 1.35 + SENS[G.sens].threshold * 0.25, cooldownMs: Math.max(0, cam.cooldownUntil - performance.now()), lastThrowAt: cam.lastThrowAt, statusText: cam.statusText, lastTrigger: cam.lastTrigger },
           timeScale: G.timeScale,
           lastThrow: G.lastThrow,
           pipVisible: !document.getElementById('pip').hidden
@@ -2561,6 +2678,7 @@
       throwBall: function (o) { return throwBall(o || {}); },
       setTimeScale: function (k) { G.timeScale = k; },
       camera: cam,
+      sensTable: SENS,
       constants: { LANE_HALF: LANE_HALF, PIN_DECK_Z: PIN_DECK_Z, PIN_SP: PIN_SP, PIN_POS: PIN_POS }
     };
   }
