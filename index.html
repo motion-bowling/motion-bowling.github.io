@@ -255,6 +255,19 @@
     box-shadow: 0 0 16px rgba(255, 190, 60, 0.75);
   }
   .pip-status.roll { color: #d8eeff; background: rgba(8, 26, 56, 0.86); }
+  .ai-chip {
+    display: inline-block; margin: 0 auto 2px; padding: 1px 7px; border-radius: 999px;
+    font-size: clamp(8px, 0.82vw, 11px); font-weight: 900; line-height: 1.25;
+    letter-spacing: 0.01em; white-space: nowrap;
+    color: #cfe9ff; background: rgba(10, 30, 60, 0.92);
+    box-shadow: 0 0 0 1px rgba(90, 190, 255, 0.4) inset;
+  }
+  .ai-chip[data-state="loading"] { color: #ffe9a8; box-shadow: 0 0 0 1px rgba(255, 210, 63, 0.5) inset; }
+  .ai-chip[data-state="on"] {
+    color: #052b13; background: linear-gradient(180deg, #b6ffd0, #34e07b);
+    box-shadow: 0 0 10px rgba(60, 255, 140, 0.55);
+  }
+  .ai-chip[data-state="fallback"] { color: #cfe3ff; background: rgba(20, 44, 84, 0.92); }
 
   #scoreboard { grid-area: sb; width: 100%; padding: clamp(3px, 0.5vh, 7px) clamp(4px, 0.6vw, 10px); border-radius: 14px; overflow: hidden; }
   .sb-row {
@@ -547,8 +560,9 @@
           <canvas id="pipCanvas" width="160" height="120"></canvas>
         </div>
         <div class="pip-cap">
+          <div id="aiChip" class="ai-chip" data-state="idle" hidden>AI 로딩중…</div>
           <div class="pip-status wait" id="pipStatus" aria-live="polite">조준 중…</div>
-          <div class="pip-legend"><span class="lg lg-th"></span>흰 선 넘기면 발사!</div>
+          <div class="pip-legend"><span class="lg lg-th"></span><span id="pipLegendText">흰 선 넘기면 발사!</span></div>
           <div>🔒 기기 안에서만 분석</div>
         </div>
       </div>
@@ -620,11 +634,11 @@
       <div class="best-line" id="bestLine">🏆 최고 기록: <b>0</b>점</div>
 
       <div class="howto">
-        <span>📷 카메라 모드 — 점선 프레임 안에서 양손을 좌우로 움직여 조준 → 팔을 흔들면 바로 발사!</span>
+        <span>📷 카메라 모드 — AI가 손목을 추적해 좌우로 조준 → 팔을 위로 스윙하면 발사! (AI 로드 실패 시 기본 모션으로 자동 전환)</span>
         <span>👆 드래그/키보드 — 화면을 위로 스와이프 · ←/→ 위치 · Space 길게→놓기 (↑ 빠른 투구)</span>
         <span>🎳 10프레임 정식 볼링 점수 — 스트라이크·스페어·10프레임 보너스 투구</span>
       </div>
-      <p class="privacy">🔒 카메라 영상은 이 기기 안에서만 분석하며 서버로 전송되지 않습니다.</p>
+      <p class="privacy">🔒 카메라 영상과 AI 자세 추적은 이 기기 안에서만 처리하며 서버로 전송되지 않습니다.</p>
     </div>
   </section>
 
@@ -1189,9 +1203,11 @@
     var showPip = inPlay && G.input === 'camera' && cam.running && s !== 'pause';
     $('pip').hidden = !showPip;
     if (s === 'menu' || s === 'result') { hideBanner(); }
+    aiSyncToGameInput();
     syncCamAdjustUI();
     updateMsg();
     resize();
+    syncAiChip();
   }
 
   function updateMsg() {
@@ -1203,8 +1219,9 @@
     if (G.state === 'settle') { el.innerHTML = ''; return; }
     if (G.state !== 'aim') { el.innerHTML = ''; return; }
     if (G.input === 'camera') {
-      el.innerHTML = '손을 <b>좌우로</b> 움직여 위치를 맞추고, <b>팔을 흔들어 스윙!</b>' +
-        '<span class="msg-sub">PiP에 <b>준비됨 ✅</b>이 뜨면 흰 선을 넘기듯 팔을 흔들면 바로 발사 · ← → + Space</span>';
+      var aiOn = ai.mode === 'ai';
+      el.innerHTML = '손을 <b>좌우로</b> 움직여 위치를 맞추고, ' + (aiOn ? '<b>팔을 위로 스윙!</b>' : '<b>팔을 흔들어 스윙!</b>') +
+        '<span class="msg-sub">PiP에 <b>준비됨 ✅</b>이 뜨면 ' + (aiOn ? 'AI가 손목을 추적 — 팔을 위로 스윙하면 바로 발사' : '흰 선을 넘기듯 팔을 흔들면 바로 발사') + ' · ← → + Space</span>';
     } else {
       el.innerHTML = '화면을 <b>위로 스와이프!</b>' +
         '<span class="msg-sub">← → 위치 · Space 길게 눌렀다 놓기 · ↑ 빠른 투구</span>';
@@ -1733,6 +1750,7 @@
         self.cx = 80; self.cxS = 80; self.cy = 60; self.cyS = 60;
         self.armed = false; self.cooldownUntil = 0; self.lastThrowAt = 0;
         self.statusKey = ''; self.statusText = ''; self.lastTrigger = null;
+        aiCameraStart();
         return true;
       }).catch(function (err) {
         self.errorMsg = cameraErrorText(err);
@@ -1750,6 +1768,7 @@
       this.hasPrev = false;
       this.trail = [];
       this.ripples = [];
+      aiCameraStop();
       var v = $('camVideo');
       try { v.srcObject = null; } catch (e) {}
     }
@@ -1777,6 +1796,9 @@
     cam.ratio = 0; cam.moved = 0; cam.energy = 0;
     cam.armed = false;
     cam.cooldownUntil = now + COOLDOWN_MS;
+    // rotation / mirror / ROI change invalidates pose velocity history too
+    resetAiTracking();
+    ai.cooldownUntil = now + COOLDOWN_MS;
   }
 
   function applyCamView(resetMotion) {
@@ -1907,8 +1929,8 @@
       if (cam.ripples[r].age >= cam.ripples[r].life) cam.ripples.splice(r, 1);
     }
 
-    // aim: moved-pixel centroid X → ball start X
-    if (G.state === 'aim' && !G.drag && ratio > NOISE_FLOOR) {
+    // aim: moved-pixel centroid X → ball start X (AI mode drives aim from the wrist)
+    if (G.state === 'aim' && !G.drag && ratio > NOISE_FLOOR && ai.mode !== 'ai') {
       var tx = clamp(((cam.cxS / MOTION_W) - 0.5) * 2, -1, 1) * AIM_LIMIT * cfg.aimGain;
       G.aimX = clamp(lerp(G.aimX, tx, cfg.aimSmooth), -AIM_LIMIT, AIM_LIMIT);
     }
@@ -1918,7 +1940,8 @@
     cam.armed = ready;
 
     // Throw: moved-pixel ratio crosses the threshold → immediate throw.
-    if (G.state === 'aim' && ready && ratio >= cfg.throwRatio) {
+    // While the MediaPipe pose engine is active it owns the throw instead.
+    if (G.state === 'aim' && ready && ratio >= cfg.throwRatio && ai.mode !== 'ai') {
       var tr = cam.trail;
       var anchor = tr.length >= 10 ? tr[tr.length - 10] : (tr[0] || { x: cam.cxS / MOTION_W, y: cam.cyS / MOTION_H });
       var recent = tr.length >= 3 ? tr[tr.length - 3] : anchor;
@@ -1947,12 +1970,14 @@
   }
 
   var pipStatusEl = $('pipStatus');
+  var pipLegendEl = $('pipLegendText');
   function updatePipStatus(now) {
     if (!pipStatusEl) return;
     var cls, txt;
     if (cam.lastThrowAt > 0 && now - cam.lastThrowAt < 1400) { cls = 'hit'; txt = '발사! 🎳'; }
     else if (G.state !== 'aim') { cls = 'roll'; txt = '투구 중…'; }
     else if (!cam.armed) { cls = 'wait'; txt = '조준 중…'; }
+    else if (ai.mode === 'ai') { cls = 'ready'; txt = 'AI 준비됨 ✅ (팔 위로 스윙!)'; }
     else { cls = 'ready'; txt = '준비됨 ✅ (팔 흔들면 바로 발사!)'; }
     cam.statusText = txt;
     var key = cls + '|' + txt;
@@ -1960,6 +1985,10 @@
       cam.statusKey = key;
       pipStatusEl.className = 'pip-status ' + cls;
       pipStatusEl.textContent = txt;
+    }
+    if (pipLegendEl) {
+      var lt = ai.mode === 'ai' ? '팔을 위로 스윙하면 발사!' : '흰 선 넘기면 발사!';
+      if (pipLegendEl.textContent !== lt) pipLegendEl.textContent = lt;
     }
   }
 
@@ -1984,7 +2013,7 @@
     var by0 = dy + roi.y0 * dh, by1 = dy + roi.y1 * dh;
     if (bx1 > bx0 + 2 && by1 > by0 + 2) {
       c.save();
-      if (distKey === 'sofa') {
+      if (distKey === 'sofa' && ai.mode !== 'ai') {
         c.fillStyle = 'rgba(2, 8, 20, 0.16)';
         if (by0 > 0) c.fillRect(0, 0, MOTION_W, by0);
         if (by1 < MOTION_H) c.fillRect(0, by1, MOTION_W, MOTION_H - by1);
@@ -2023,22 +2052,24 @@
     }
 
     // Recent motion ripples: neon rings where movement was detected.
-    for (var r = 0; r < cam.ripples.length; r++) {
-      var rp = cam.ripples[r];
-      var k = rp.age / rp.life;
-      var rx = dx + rp.x * dw, ry = dy + rp.y * dh;
-      var rr = rp.r0 * (0.7 + 0.9 * k);
-      c.save();
-      c.globalAlpha = (1 - k) * 0.85;
-      c.strokeStyle = '#5ce8ff';
-      c.lineWidth = 2;
-      c.shadowColor = '#22e4ff'; c.shadowBlur = 5;
-      c.beginPath(); c.arc(rx, ry, rr, 0, TAU); c.stroke();
-      c.restore();
+    if (ai.mode !== 'ai') {
+      for (var r = 0; r < cam.ripples.length; r++) {
+        var rp = cam.ripples[r];
+        var k = rp.age / rp.life;
+        var rx = dx + rp.x * dw, ry = dy + rp.y * dh;
+        var rr = rp.r0 * (0.7 + 0.9 * k);
+        c.save();
+        c.globalAlpha = (1 - k) * 0.85;
+        c.strokeStyle = '#5ce8ff';
+        c.lineWidth = 2;
+        c.shadowColor = '#22e4ff'; c.shadowBlur = 5;
+        c.beginPath(); c.arc(rx, ry, rr, 0, TAU); c.stroke();
+        c.restore();
+      }
     }
 
     // Live motion ring at the current centroid (grows toward the white line).
-    if (cam.ratio > NOISE_FLOOR) {
+    if (ai.mode !== 'ai' && cam.ratio > NOISE_FLOOR) {
       var mk = clamp(cam.ratio / cfg.throwRatio, 0, 1.4);
       var mx = dx + (cam.cxS / MOTION_W) * dw;
       var my = dy + (cam.cyS / MOTION_H) * dh;
@@ -2055,19 +2086,55 @@
       c.restore();
     }
 
-    // Motion trail + yellow head dot
-    var tr = cam.trail;
-    if (tr.length > 1) {
-      c.lineWidth = 2; c.lineCap = 'round'; c.strokeStyle = 'rgba(80, 232, 255, 0.9)';
-      c.beginPath();
-      c.moveTo(dx + tr[0].x * dw, dy + tr[0].y * dh);
-      for (var i = 1; i < tr.length; i++) c.lineTo(dx + tr[i].x * dw, dy + tr[i].y * dh);
-      c.stroke();
+    // Motion trail + yellow head dot (pixel engine)
+    if (ai.mode !== 'ai') {
+      var tr = cam.trail;
+      if (tr.length > 1) {
+        c.lineWidth = 2; c.lineCap = 'round'; c.strokeStyle = 'rgba(80, 232, 255, 0.9)';
+        c.beginPath();
+        c.moveTo(dx + tr[0].x * dw, dy + tr[0].y * dh);
+        for (var i = 1; i < tr.length; i++) c.lineTo(dx + tr[i].x * dw, dy + tr[i].y * dh);
+        c.stroke();
+      }
+      if (tr.length > 0) {
+        var last = tr[tr.length - 1];
+        c.fillStyle = '#fff36e';
+        c.beginPath(); c.arc(dx + last.x * dw, dy + last.y * dh, 4, 0, TAU); c.fill();
+      }
     }
-    if (tr.length > 0) {
-      var last = tr[tr.length - 1];
-      c.fillStyle = '#fff36e';
-      c.beginPath(); c.arc(dx + last.x * dw, dy + last.y * dh, 4, 0, TAU); c.fill();
+
+    // AI pose overlay: active wrist trail + both wrist markers (oriented frame)
+    if (ai.mode === 'ai') {
+      c.save();
+      for (var ti = 1; ti < ai.trail.length; ti++) {
+        var tp = ai.trail[ti - 1], tq = ai.trail[ti];
+        c.strokeStyle = 'rgba(120, 255, 190, ' + (0.2 + 0.65 * ti / ai.trail.length).toFixed(2) + ')';
+        c.lineWidth = 2; c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(dx + tp.x * dw, dy + tp.y * dh);
+        c.lineTo(dx + tq.x * dw, dy + tq.y * dh);
+        c.stroke();
+      }
+      var aiSides = [['L', ai.L], ['R', ai.R]];
+      for (var si = 0; si < aiSides.length; si++) {
+        var sd = aiSides[si][0], stk = aiSides[si][1];
+        if (!stk.ok || stk.visible <= 0) continue;
+        var sx = dx + stk.x * dw, sy = dy + stk.y * dh;
+        var activeW = (sd === ai.wrist);
+        c.beginPath();
+        c.arc(sx, sy, activeW ? 5.5 : 3.2, 0, TAU);
+        c.fillStyle = activeW ? '#fff36e' : 'rgba(90, 232, 255, 0.8)';
+        c.shadowColor = activeW ? '#ffd23f' : '#22e4ff'; c.shadowBlur = activeW ? 8 : 4;
+        c.fill(); c.shadowBlur = 0;
+        if (activeW) {
+          c.strokeStyle = 'rgba(255, 243, 110, 0.95)'; c.lineWidth = 1.6;
+          c.beginPath(); c.arc(sx, sy, 8.5, 0, TAU); c.stroke();
+          c.font = 'bold 8px "Pretendard", "Apple SD Gothic Neo", sans-serif';
+          c.fillStyle = '#fff36e'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+          c.fillText('AI ' + sd, sx, sy - 10);
+        }
+      }
+      c.restore();
     }
 
     // aim guide
@@ -2077,23 +2144,463 @@
     c.beginPath(); c.moveTo(ax, 99); c.lineTo(ax, 78); c.stroke();
     c.setLineDash([]);
 
-    // Moved-ratio meter: bar = ratio, white line = throwRatio.
+    // Meter: pixel engine = moved-pixel ratio vs throwRatio;
+    // AI engine = wrist swing impulse (torso lengths/s) vs SWING_MIN.
     var gx = 4, gw = 152, gy = 109, gh = 8;
-    var maxR = cfg.throwRatio * 2.2;
+    var meterMax = ai.mode === 'ai' ? (AI.SWING_MAX * 1.3) : (cfg.throwRatio * 2.2);
+    var meterVal = ai.mode === 'ai' ? ai.swingT : cam.ratio;
+    var meterMin = ai.mode === 'ai' ? AI.SWING_MIN : cfg.throwRatio;
     c.fillStyle = 'rgba(0, 0, 0, 0.62)'; c.fillRect(0, 99, MOTION_W, 21);
     c.fillStyle = 'rgba(255, 255, 255, 0.14)'; c.fillRect(gx, gy, gw, gh);
-    var fill = clamp(cam.ratio / maxR, 0, 1);
-    var col = cam.ratio >= cfg.throwRatio ? '#ffd23f' : (cam.ratio > cfg.throwRatio * 0.6 ? '#7dffb0' : '#25e0ff');
+    var fill = clamp(meterVal / meterMax, 0, 1);
+    var col = meterVal >= meterMin ? '#ffd23f' : (meterVal > meterMin * 0.6 ? '#7dffb0' : '#25e0ff');
     c.fillStyle = col; c.fillRect(gx, gy, gw * fill, gh);
-    if (cam.ratio >= cfg.throwRatio) {
+    if (meterVal >= meterMin) {
       c.strokeStyle = 'rgba(255, 210, 63, 0.95)'; c.lineWidth = 1.5;
       c.strokeRect(gx - 0.75, gy - 0.75, gw + 1.5, gh + 1.5);
     }
     // throw threshold marker (white)
-    var tx = gx + clamp(cfg.throwRatio / maxR, 0, 1) * gw;
+    var tx = gx + clamp(meterMin / meterMax, 0, 1) * gw;
     c.fillStyle = '#ffffff';
     c.fillRect(tx - 1, gy - 4, 2, gh + 8);
     c.beginPath(); c.moveTo(tx - 4, gy - 5); c.lineTo(tx + 4, gy - 5); c.lineTo(tx, gy - 0.5); c.closePath(); c.fill();
+  }
+
+  /* ================================================================== *
+   *  AI pose tracking — MediaPipe Pose Landmarker Lite (on-device)
+   *  - loads lazily after the camera starts (dynamic import from jsDelivr)
+   *  - GPU delegate first, CPU fallback
+   *  - inference runs in its own throttled loop, decoupled from rAF drawing
+   *  - no video / landmark data ever leaves the device
+   *  - any failure (CDN/offline/WASM/WebGL, detect error, or no pose for
+   *    >1.5s) falls back seamlessly to the SENS pixel-diff engine above
+   * ================================================================== */
+  var AI = {
+    VERSION: '1.5.0',
+    VISION_URL: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/vision_bundle.mjs',
+    WASM_ROOT: 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm',
+    MODEL_URL: 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+    LOAD_TIMEOUT_MS: 15000,
+    CREATE_TIMEOUT_MS: 20000,
+    INTERVAL_MS: 55,          // ~18 Hz pose inference (separate from the rAF draw loop)
+    RETRY_MS: 160,            // slower poll while in fallback (re-arm when pose returns)
+    NO_POSE_FALLBACK_MS: 1500,
+    REARM_HITS: 8,            // consecutive detections needed to re-enable AI
+    Y_SCALE: MOTION_H / MOTION_W, // isotropic y (0.75)
+    WRIST_L: 15, WRIST_R: 16,
+    SH_L: 11, SH_R: 12, HIP_L: 23, HIP_R: 24,
+    AIM_SPAN: 0.26,           // wrist x offset from centre (oriented frame) for full lane width
+    AIM_TAU: 0.12,            // s — wrist aim EMA
+    AIM_TAU_GAME: 0.09,       // s — lane aim follow
+    AIM_GAIN: 1.0,
+    SWING_MIN: 1.4,           // torso lengths / s upward wrist speed to start a swing
+    SWING_MAX: 5.0,           // torso lengths / s → full power
+    POWER_FLOOR: 0.25,
+    HOOK_FULL: 2.4,           // torso lengths / s lateral drift → full curve
+    HOOK_GAIN: 0.85,
+    ANGLE_FULL: 2.0,          // torso lengths lateral drift over the swing → max angle
+    ANGLE_MAX: 0.045,
+    VEL_ALPHA: 0.5,           // EMA on wrist velocity per inference frame
+    HIST_MAX: 12,
+    COOLDOWN_MS: 450,
+    SPEED_MIN: 6.4, SPEED_SPAN: 4.2 // smooth speed mapping (7.45 .. 10.6 m/s)
+  };
+  function newWristTrack() {
+    return { ok: false, visible: 0, x: 0, y: 0, z: 0, t: 0, vx: 0, vy: 0, vz: 0, speed: 0, hist: [], activeAt: 0 };
+  }
+  var ai = {
+    status: 'idle',        // idle | loading | on | fallback
+    mode: 'pixel',         // active engine: 'ai' | 'pixel'
+    delegate: '', failReason: '', canRetry: false,
+    landmarker: null, loading: false, loadMs: 0, loadError: '', gpuError: '',
+    timer: 0, busy: false, detectErrors: 0,
+    lastPoseAt: 0, missStreak: 0, hitStreak: 0, poseCount: 0,
+    lastProcAt: 0, poseStarted: false,
+    L: newWristTrack(), R: newWristTrack(),
+    wrist: 'R', wristSwitchAt: 0,
+    bodyScale: 0.25,
+    aimSX: 0.5, aimSY: 0.5,
+    swingT: 0, peakSwingT: 0,
+    trail: [],
+    cooldownUntil: 0, lastThrowAt: 0, lastTrigger: null,
+    chipKey: '', mock: false
+  };
+
+  function withTimeout(p, ms, tag) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return; settled = true;
+        reject(new Error(tag + ' timeout after ' + ms + 'ms'));
+      }, ms);
+      Promise.resolve(p).then(function (v) {
+        if (settled) return; settled = true; clearTimeout(timer); resolve(v);
+      }, function (e) {
+        if (settled) return; settled = true; clearTimeout(timer); reject(e);
+      });
+    });
+  }
+
+  function syncAiChip() {
+    var el = $('aiChip');
+    if (!el) return;
+    var show = cam.running && G.input === 'camera' && ai.status !== 'idle';
+    if (!show) { el.hidden = true; ai.chipKey = ''; return; }
+    var st = ai.status;
+    if (el.hidden) el.hidden = false;
+    if (ai.chipKey === st) return;
+    ai.chipKey = st;
+    el.setAttribute('data-state', st);
+    el.textContent = st === 'on' ? 'AI 추적 ON' : (st === 'loading' ? 'AI 로딩중…' : '기본 모션 모드');
+    el.setAttribute('title', st === 'fallback' && ai.failReason ? ('기본 모션 모드 (' + ai.failReason + ')') : el.textContent);
+  }
+  function setAiStatus(st) {
+    ai.status = st;
+    ai.mode = (st === 'on') ? 'ai' : 'pixel';
+    if (st !== 'fallback') { ai.canRetry = false; ai.failReason = ''; }
+    ai.chipKey = '';
+    syncAiChip();
+    if (G.state === 'aim') updateMsg();
+  }
+  function aiFallback(reason, canRetry) {
+    ai.failReason = reason || '';
+    ai.canRetry = !!canRetry;
+    ai.hitStreak = 0;
+    ai.swingT = 0;
+    if (!canRetry) stopAiLoop();
+    setAiStatus('fallback');
+  }
+  function resetAiTracking() {
+    ai.L = newWristTrack(); ai.R = newWristTrack();
+    ai.wrist = 'R'; ai.wristSwitchAt = 0;
+    ai.bodyScale = 0.25;
+    ai.aimSX = 0.5; ai.aimSY = 0.5;
+    ai.swingT = 0; ai.peakSwingT = 0;
+    ai.trail = [];
+    ai.lastProcAt = 0;
+    ai.poseStarted = false;
+    ai.lastTrigger = null; ai.lastThrowAt = 0;
+    ai.missStreak = 0; ai.hitStreak = 0;
+    ai.lastPoseAt = performance.now();
+    ai.cooldownUntil = performance.now() + COOLDOWN_MS;
+  }
+
+  // Raw video normalized (u,v) → oriented-frame normalized (x,y), using the
+  // exact rotate-then-mirror order of drawCameraFrame() / the CSS preview.
+  function mapRawToOriented(u, v) {
+    var swap = camSwap();
+    var dw = swap ? MOTION_H : MOTION_W;
+    var dh = swap ? MOTION_W : MOTION_H;
+    var px = (u - 0.5) * dw, py = (v - 0.5) * dh;
+    if (camRot) {
+      var th = camRot * Math.PI / 180;
+      var c = Math.cos(th), s = Math.sin(th);
+      var rx = px * c - py * s;
+      py = px * s + py * c; px = rx;
+    }
+    if (camMirror) px = -px;
+    return { x: 0.5 + px / MOTION_W, y: 0.5 + py / MOTION_H };
+  }
+  function lmPoint(lm) {
+    if (!lm) return null;
+    var vis = (lm.visibility == null) ? 1 : lm.visibility;
+    if (vis < 0.25) return null;
+    var p = mapRawToOriented(lm.x, lm.y);
+    return { x: p.x, y: p.y, z: lm.z || 0, vis: vis };
+  }
+  function midPoint(a, b) {
+    if (a && b) return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    return a || b || null;
+  }
+
+  function updateWristTrack(tr, pt, now) {
+    if (!pt) {
+      if (tr.visible > 0) { tr.visible = 0; tr.ok = false; tr.vx = 0; tr.vy = 0; tr.vz = 0; tr.speed = 0; tr.hist = []; }
+      return;
+    }
+    tr.visible++;
+    if (!tr.ok || !(tr.t > 0)) {
+      tr.ok = true; tr.t = now; tr.x = pt.x; tr.y = pt.y; tr.z = pt.z;
+      tr.vx = 0; tr.vy = 0; tr.vz = 0; tr.speed = 0;
+      tr.hist = [{ t: now, x: pt.x, y: pt.y, z: pt.z }];
+      tr.activeAt = now;
+      return;
+    }
+    var dt = (now - tr.t) / 1000;
+    if (dt <= 0) return;
+    if (dt > 0.35) {  // long gap: re-seed, no velocity spike
+      tr.t = now; tr.x = pt.x; tr.y = pt.y; tr.z = pt.z;
+      tr.vx = 0; tr.vy = 0; tr.vz = 0; tr.speed = 0;
+      tr.hist = [{ t: now, x: pt.x, y: pt.y, z: pt.z }];
+      tr.activeAt = now;
+      return;
+    }
+    var vx = (pt.x - tr.x) / dt;
+    var vy = ((pt.y - tr.y) * AI.Y_SCALE) / dt;   // x-units / s (up = negative)
+    var vz = (pt.z - tr.z) / dt;
+    tr.vx += (vx - tr.vx) * AI.VEL_ALPHA;
+    tr.vy += (vy - tr.vy) * AI.VEL_ALPHA;
+    tr.vz += (vz - tr.vz) * AI.VEL_ALPHA;
+    tr.speed = Math.hypot(tr.vx, tr.vy);
+    tr.x = pt.x; tr.y = pt.y; tr.z = pt.z; tr.t = now;
+    tr.hist.push({ t: now, x: pt.x, y: pt.y, z: pt.z });
+    if (tr.hist.length > AI.HIST_MAX) tr.hist.shift();
+    tr.activeAt = now;
+  }
+
+  function processPose(landmarks, now) {
+    if (!landmarks || landmarks.length < 25) return null;
+    var lw = lmPoint(landmarks[AI.WRIST_L]);
+    var rw = lmPoint(landmarks[AI.WRIST_R]);
+    var lsh = lmPoint(landmarks[AI.SH_L]);
+    var rsh = lmPoint(landmarks[AI.SH_R]);
+    var lhip = lmPoint(landmarks[AI.HIP_L]);
+    var rhip = lmPoint(landmarks[AI.HIP_R]);
+    if (!lw && !rw) return null;
+
+    // body scale: shoulder-mid → hip-mid distance in isotropic x-units
+    var shMid = midPoint(lsh, rsh);
+    var hipMid = midPoint(lhip, rhip);
+    var torso = 0;
+    if (shMid && hipMid) torso = Math.hypot(shMid.x - hipMid.x, (shMid.y - hipMid.y) * AI.Y_SCALE);
+    if (torso < 0.08 && lsh && rsh) torso = Math.hypot(lsh.x - rsh.x, (lsh.y - rsh.y) * AI.Y_SCALE) * 1.5;
+    if (torso >= 0.10 && torso <= 0.65) ai.bodyScale += (torso - ai.bodyScale) * 0.25;
+    var scale = ai.bodyScale;
+
+    updateWristTrack(ai.L, lw, now);
+    updateWristTrack(ai.R, rw, now);
+
+    // active throwing wrist: faster wrist wins, with hysteresis so it stays put
+    var cur = ai.wrist === 'L' ? ai.L : ai.R;
+    var oth = ai.wrist === 'L' ? ai.R : ai.L;
+    var curOk = cur.ok && cur.visible > 0;
+    var othOk = oth.ok && oth.visible > 0;
+    if (othOk && (!curOk || (oth.speed > cur.speed * 1.25 && oth.speed > 0.35 && now - ai.wristSwitchAt > 450))) {
+      ai.wrist = ai.wrist === 'L' ? 'R' : 'L';
+      ai.wristSwitchAt = now;
+      cur = ai.wrist === 'L' ? ai.L : ai.R;
+    }
+    var tr = cur;
+    var dt = ai.lastProcAt ? (now - ai.lastProcAt) / 1000 : 0.055;
+    if (dt < 0.015) dt = 0.015;
+    if (dt > 0.2) dt = 0.2;
+    ai.lastProcAt = now;
+
+    var res = { wrist: ai.wrist, pose: true, thrown: false };
+    if (!tr.ok) return res;
+
+    if (!ai.poseStarted) { ai.poseStarted = true; ai.aimSX = tr.x; ai.aimSY = tr.y; }
+
+    // ---- wrist aim: EMA-smoothed wrist x → lane aim indicator ----
+    var ka = 1 - Math.exp(-dt / AI.AIM_TAU);
+    ai.aimSX += (tr.x - ai.aimSX) * ka;
+    ai.aimSY += (tr.y - ai.aimSY) * ka;
+    var cfg = SENS[G.sens] || SENS.normal;
+    if (G.state === 'aim') {
+      var off = clamp(((ai.aimSX - 0.5) / AI.AIM_SPAN), -1, 1);
+      var tx = off * AIM_LIMIT * cfg.aimGain * AI.AIM_GAIN;
+      var kg = 1 - Math.exp(-dt / AI.AIM_TAU_GAME);
+      G.aimX = clamp(G.aimX + (tx - G.aimX) * kg, -AIM_LIMIT, AIM_LIMIT);
+    }
+
+    // active wrist trail for the PiP overlay
+    var lastTr = ai.trail[ai.trail.length - 1];
+    if (!lastTr || Math.hypot(tr.x - lastTr.x, tr.y - lastTr.y) > 0.002) {
+      ai.trail.push({ x: tr.x, y: tr.y, w: ai.wrist });
+      if (ai.trail.length > 14) ai.trail.shift();
+    }
+
+    // ---- swing impulse: upward (+ forward z) wrist velocity in torso lengths/s ----
+    var upT = -tr.vy / scale;
+    var fwdT = -tr.vz / scale;
+    var latT = tr.vx / scale;
+    var swingT = Math.max(0, upT) + 0.3 * Math.max(0, fwdT);
+    ai.swingT = swingT;
+    if (swingT > ai.peakSwingT) ai.peakSwingT = swingT;
+    res.aimX = G.aimX; res.aimSX = ai.aimSX; res.upT = upT; res.fwdT = fwdT; res.latT = latT;
+    res.swingT = swingT; res.bodyScale = scale;
+
+    // ---- throw: upward swing impulse crosses the threshold ----
+    var ready = G.state === 'aim' && now > G.armAt && now > ai.cooldownUntil && (now - tr.activeAt) < 500;
+    if (ready && swingT >= AI.SWING_MIN) {
+      var p01 = clamp((swingT - AI.SWING_MIN) / (AI.SWING_MAX - AI.SWING_MIN), 0, 1);
+      var power = AI.POWER_FLOOR + (1 - AI.POWER_FLOOR) * p01;
+      var speed = AI.SPEED_MIN + power * AI.SPEED_SPAN;
+      var anchor = tr.hist.length >= 8 ? tr.hist[tr.hist.length - 8] : tr.hist[0];
+      var dxT = (tr.x - anchor.x) / scale;
+      var angle = clamp(dxT / AI.ANGLE_FULL, -1, 1) * AI.ANGLE_MAX * cfg.swingGain;
+      var hook = clamp(latT / AI.HOOK_FULL, -1, 1) * AI.HOOK_GAIN * cfg.swingGain;
+      ai.cooldownUntil = now + AI.COOLDOWN_MS;
+      ai.lastThrowAt = now;
+      cam.lastThrowAt = now;
+      ai.lastTrigger = {
+        engine: 'ai', wrist: ai.wrist, delegate: ai.delegate || (ai.mock ? 'mock' : ''),
+        swingT: swingT, upT: upT, fwdT: fwdT, latT: latT, dxT: dxT,
+        power: power, speed: speed, angle: angle, hook: hook,
+        bodyScale: scale, wristX: tr.x, wristY: tr.y, aimX: G.aimX,
+        at: now
+      };
+      tr.hist = [{ t: now, x: tr.x, y: tr.y, z: tr.z }];
+      res.thrown = true; res.trigger = ai.lastTrigger;
+      throwBall({ x: G.aimX, angle: angle, speed: speed, hook: hook, source: 'camera' });
+    }
+    return res;
+  }
+
+  async function ensureAiLoaded() {
+    if (ai.mock) return;
+    if (ai.landmarker) {
+      if (cam.running && G.input === 'camera') {
+        resetAiTracking();
+        ai.cooldownUntil = performance.now() + 300;
+        setAiStatus('on');
+        startAiLoop();
+      }
+      return;
+    }
+    if (ai.loading) return;
+    ai.loading = true;
+    ai.loadError = '';
+    setAiStatus('loading');
+    var t0 = performance.now();
+    try {
+      var mod = await withTimeout(import(AI.VISION_URL), AI.LOAD_TIMEOUT_MS, 'vision-module');
+      var FR = mod && (mod.FilesetResolver || (mod.default && mod.default.FilesetResolver));
+      var PL = mod && (mod.PoseLandmarker || (mod.default && mod.default.PoseLandmarker));
+      if (!FR || !PL) throw new Error('tasks-vision module missing exports');
+      var fileset = await withTimeout(FR.forVisionTasks(AI.WASM_ROOT), AI.LOAD_TIMEOUT_MS, 'wasm-fileset');
+      var lm = null, delegate = '';
+      try {
+        lm = await withTimeout(PL.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: AI.MODEL_URL, delegate: 'GPU' },
+          runningMode: 'VIDEO', numPoses: 1,
+          minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+        }), AI.CREATE_TIMEOUT_MS, 'gpu-landmarker');
+        delegate = 'GPU';
+      } catch (eGpu) {
+        ai.gpuError = (eGpu && eGpu.message) ? eGpu.message : String(eGpu);
+        lm = await withTimeout(PL.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: AI.MODEL_URL, delegate: 'CPU' },
+          runningMode: 'VIDEO', numPoses: 1,
+          minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5
+        }), AI.CREATE_TIMEOUT_MS, 'cpu-landmarker');
+        delegate = 'CPU';
+      }
+      ai.landmarker = lm;
+      ai.delegate = delegate;
+      ai.loadMs = Math.round(performance.now() - t0);
+      ai.loading = false;
+      ai.detectErrors = 0;
+      if (cam.running && G.input === 'camera') {
+        resetAiTracking();
+        ai.cooldownUntil = performance.now() + 300;
+        setAiStatus('on');
+        startAiLoop();
+      } else {
+        setAiStatus('idle');
+      }
+    } catch (err) {
+      ai.loading = false;
+      ai.loadError = (err && err.message) ? err.message : String(err);
+      if (cam.running && G.input === 'camera') aiFallback('load-error', false);
+      else setAiStatus('idle');
+    }
+  }
+
+  function scheduleAiTick() {
+    if (ai.timer || ai.mock) return;
+    if (!cam.running || !ai.landmarker) return;
+    if (!(ai.status === 'on' || (ai.status === 'fallback' && ai.canRetry))) return;
+    var ms = ai.status === 'on' ? AI.INTERVAL_MS : AI.RETRY_MS;
+    ai.timer = setTimeout(aiTick, ms);
+  }
+  function startAiLoop() {
+    if (ai.timer || ai.mock) return;
+    ai.timer = setTimeout(aiTick, 20);
+  }
+  function stopAiLoop() {
+    if (ai.timer) { clearTimeout(ai.timer); ai.timer = 0; }
+  }
+  function aiTick() {
+    ai.timer = 0;
+    if (!cam.running || !ai.landmarker || ai.mock) return;
+    if (!(ai.status === 'on' || (ai.status === 'fallback' && ai.canRetry))) return;
+    if (ai.busy) { scheduleAiTick(); return; }
+    var v = $('camVideo');
+    if (!v || v.readyState < 2 || !v.videoWidth) { scheduleAiTick(); return; }
+    var now = performance.now();
+    ai.busy = true;
+    var res = null, err = null;
+    try { res = ai.landmarker.detectForVideo(v, now); }
+    catch (e) { err = e; }
+    ai.busy = false;
+    if (err) {
+      ai.detectErrors++;
+      if (ai.detectErrors >= 3) { aiFallback('detect-error', false); return; }
+      scheduleAiTick();
+      return;
+    }
+    ai.detectErrors = 0;
+    var lms = (res && res.landmarks && res.landmarks.length) ? res.landmarks[0] : null;
+    if (lms && lms.length >= 25) {
+      if (ai.status === 'fallback') {
+        ai.hitStreak++;
+        if (ai.hitStreak >= AI.REARM_HITS) {
+          resetAiTracking();
+          ai.cooldownUntil = now + 500;
+          setAiStatus('on');
+        }
+      } else {
+        ai.lastPoseAt = now;
+        ai.hitStreak = 0; ai.missStreak = 0;
+        ai.poseCount++;
+        processPose(lms, now);
+      }
+    } else {
+      ai.hitStreak = 0;
+      if (ai.status === 'on') {
+        ai.missStreak++;
+        if (!ai.lastPoseAt) ai.lastPoseAt = now;
+        if (now - ai.lastPoseAt > AI.NO_POSE_FALLBACK_MS) aiFallback('no-pose', true);
+      }
+    }
+    scheduleAiTick();
+  }
+
+  function aiCameraStart() {
+    ai.detectErrors = 0; ai.missStreak = 0; ai.hitStreak = 0;
+    ai.loadError = '';
+    resetAiTracking();
+    if (ai.mock) { setAiStatus('on'); return; }
+    if (ai.landmarker) {
+      ai.cooldownUntil = performance.now() + 300;
+      ai.lastPoseAt = performance.now();
+      setAiStatus('on');
+      startAiLoop();
+    } else {
+      ensureAiLoaded();
+    }
+  }
+  function aiCameraStop() {
+    stopAiLoop();
+    ai.busy = false;
+    ai.canRetry = false;
+    ai.failReason = '';
+    ai.status = 'idle'; ai.mode = 'pixel'; ai.chipKey = '';
+    ai.swingT = 0;
+    resetAiTracking();
+    syncAiChip();
+  }
+  // Called from setState(): if a loaded model finished while the game was still
+  // entering camera input, activate it now.
+  function aiSyncToGameInput() {
+    if (ai.mock) return;
+    if (cam.running && G.input === 'camera' && ai.landmarker && ai.status === 'idle') {
+      resetAiTracking();
+      ai.cooldownUntil = performance.now() + 300;
+      setAiStatus('on');
+      startAiLoop();
+    }
   }
 
   async function startWithCamera() {
@@ -2939,6 +3446,7 @@
   window.addEventListener('pagehide', function () {
     stopRollSound();
     if (cam.running) cam.stop();
+    try { if (ai.landmarker && ai.landmarker.close) ai.landmarker.close(); } catch (e) {}
   });
 
   /* ================================================================== *
@@ -2977,6 +3485,60 @@
       throwBall: function (o) { return throwBall(o || {}); },
       setTimeScale: function (k) { G.timeScale = k; },
       camera: cam,
+      ai: function () {
+        var chip = $('aiChip');
+        return {
+          status: ai.status, mode: ai.mode, delegate: ai.delegate, loading: ai.loading,
+          failReason: ai.failReason, canRetry: ai.canRetry, loadError: ai.loadError, gpuError: ai.gpuError, loadMs: ai.loadMs,
+          mock: ai.mock, poseCount: ai.poseCount, lastPoseAt: ai.lastPoseAt, poseStarted: ai.poseStarted,
+          wrist: ai.wrist, aimSX: ai.aimSX, aimSY: ai.aimSY, bodyScale: ai.bodyScale,
+          swingT: ai.swingT, peakSwingT: ai.peakSwingT,
+          L: { ok: ai.L.ok, x: ai.L.x, y: ai.L.y, vx: ai.L.vx, vy: ai.L.vy, vz: ai.L.vz, speed: ai.L.speed, hist: ai.L.hist.length, visible: ai.L.visible },
+          R: { ok: ai.R.ok, x: ai.R.x, y: ai.R.y, vx: ai.R.vx, vy: ai.R.vy, vz: ai.R.vz, speed: ai.R.speed, hist: ai.R.hist.length, visible: ai.R.visible },
+          trail: ai.trail.length,
+          cooldownMs: Math.max(0, ai.cooldownUntil - performance.now()),
+          lastThrowAt: ai.lastThrowAt, lastTrigger: ai.lastTrigger,
+          chipVisible: !!(chip && !chip.hidden), chipText: (chip && !chip.hidden) ? chip.textContent : '',
+          chipState: (chip && !chip.hidden) ? chip.getAttribute('data-state') : '',
+          legend: ($('pipLegendText') || {}).textContent || '',
+          constants: {
+            VERSION: AI.VERSION, VISION_URL: AI.VISION_URL, WASM_ROOT: AI.WASM_ROOT, MODEL_URL: AI.MODEL_URL,
+            INTERVAL_MS: AI.INTERVAL_MS, NO_POSE_FALLBACK_MS: AI.NO_POSE_FALLBACK_MS, REARM_HITS: AI.REARM_HITS,
+            AIM_SPAN: AI.AIM_SPAN, AIM_TAU: AI.AIM_TAU, AIM_TAU_GAME: AI.AIM_TAU_GAME, AIM_GAIN: AI.AIM_GAIN,
+            SWING_MIN: AI.SWING_MIN, SWING_MAX: AI.SWING_MAX, POWER_FLOOR: AI.POWER_FLOOR,
+            HOOK_FULL: AI.HOOK_FULL, HOOK_GAIN: AI.HOOK_GAIN, ANGLE_FULL: AI.ANGLE_FULL, ANGLE_MAX: AI.ANGLE_MAX,
+            VEL_ALPHA: AI.VEL_ALPHA, COOLDOWN_MS: AI.COOLDOWN_MS, SPEED_MIN: AI.SPEED_MIN, SPEED_SPAN: AI.SPEED_SPAN,
+            Y_SCALE: AI.Y_SCALE
+          }
+        };
+      },
+      aiFeed: function (landmarks, now) { return processPose(landmarks, now == null ? performance.now() : now); },
+      aiMockOn: function () {
+        ai.mock = true; stopAiLoop(); resetAiTracking();
+        ai.cooldownUntil = 0; ai.lastPoseAt = performance.now(); ai.poseStarted = false;
+        setAiStatus('on'); return ai.mode;
+      },
+      aiMockOff: function () { ai.mock = false; setAiStatus('idle'); return ai.status; },
+      aiReset: function () { resetAiTracking(); ai.cooldownUntil = 0; ai.poseStarted = false; return true; },
+      aiSetArmNow: function () { G.armAt = 0; return true; },
+      aiMapRaw: function (u, v) { return mapRawToOriented(u, v); },
+      aiForceFallback: function (reason, canRetry) { aiFallback(reason || 'test', !!canRetry); return ai.status; },
+      aiAttachMock: function () {
+        ai.mock = false;
+        ai.landmarker = { detectForVideo: function (v, ts) {
+          return (typeof window.__aiMockDetect === 'function') ? window.__aiMockDetect(ts) : { landmarks: [] };
+        } };
+        ai.delegate = 'mock';
+        ai.loading = false;
+        ai.detectErrors = 0;
+        resetAiTracking();
+        ai.cooldownUntil = 0;
+        ai.lastPoseAt = performance.now();
+        setAiStatus('on');
+        startAiLoop();
+        return ai.status;
+      },
+      aiConstants: AI,
       sensTable: SENS,
       distTable: DIST,
       getRoi: getRoi,
