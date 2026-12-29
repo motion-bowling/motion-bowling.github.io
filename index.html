@@ -520,10 +520,10 @@
     </div>
 
     <div id="pinBoard" aria-label="핀 전광판">
-      <div class="pb-row"><i class="pb-pin up" data-pin="0"><b>1</b></i></div>
-      <div class="pb-row"><i class="pb-pin up" data-pin="1"><b>2</b></i><i class="pb-pin up" data-pin="2"><b>3</b></i></div>
-      <div class="pb-row"><i class="pb-pin up" data-pin="3"><b>4</b></i><i class="pb-pin up" data-pin="4"><b>5</b></i><i class="pb-pin up" data-pin="5"><b>6</b></i></div>
       <div class="pb-row"><i class="pb-pin up" data-pin="6"><b>7</b></i><i class="pb-pin up" data-pin="7"><b>8</b></i><i class="pb-pin up" data-pin="8"><b>9</b></i><i class="pb-pin up" data-pin="9"><b>10</b></i></div>
+      <div class="pb-row"><i class="pb-pin up" data-pin="3"><b>4</b></i><i class="pb-pin up" data-pin="4"><b>5</b></i><i class="pb-pin up" data-pin="5"><b>6</b></i></div>
+      <div class="pb-row"><i class="pb-pin up" data-pin="1"><b>2</b></i><i class="pb-pin up" data-pin="2"><b>3</b></i></div>
+      <div class="pb-row"><i class="pb-pin up" data-pin="0"><b>1</b></i></div>
     </div>
 
     <div id="tools">
@@ -1568,7 +1568,10 @@
   function updatePinBoard() {
     var els = document.querySelectorAll('#pinBoard .pb-pin');
     for (var i = 0; i < els.length; i++) {
-      var up = !!(G.pins[i] && G.pins[i].up);
+      // Pin board rows are laid out in standard bowling order (top row 7-10,
+      // bottom row the head pin), so the DOM order is not the pin id order.
+      var id = parseInt(els[i].getAttribute('data-pin'), 10);
+      var up = !!(G.pins[id] && G.pins[id].up);
       els[i].classList.toggle('up', up);
       els[i].classList.toggle('down', !up);
     }
