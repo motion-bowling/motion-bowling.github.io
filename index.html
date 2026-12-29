@@ -442,6 +442,16 @@
     #turnBox { min-width: 0; }
     .tb-frame { margin-left: 0; width: 100%; }
   }
+  /* Narrow portrait phones: keep the 4-button HUD utilities inside the side column
+     so the pin board stays centred (launcher button added). */
+  @media (max-width: 430px) {
+    #hudTop { gap: 4px; }
+    #tools { gap: 3px; }
+    .tool {
+      width: clamp(26px, 7.2vw, 28px); height: clamp(26px, 7.2vw, 28px);
+      font-size: clamp(13px, 3.6vw, 14px);
+    }
+  }
 
   /* ------------------------------------------------------------------ *
    *  Hands-free gestures (start wave / result pick)
@@ -550,6 +560,7 @@
       <button id="btn-mute" class="tool" type="button" title="소리 (M)" aria-pressed="false">🔊</button>
       <button id="btn-full" class="tool" type="button" title="전체화면 (F)">⛶</button>
       <button id="btn-pause" class="tool" type="button" title="일시정지 (Esc)">⏸</button>
+      <button id="btn-launcher" class="tool" type="button" aria-label="런처로 돌아가기" title="런처로 (MOTION ROOM)">🏠</button>
     </div>
   </header>
 
@@ -654,6 +665,7 @@
       <div class="start-tools">
         <button id="btn-full-start" class="btn ghost" type="button">⛶ 전체화면</button>
         <button id="btn-mute-start" class="btn ghost" type="button" aria-pressed="false">🔊 소리 켜짐</button>
+        <button id="btn-launcher-start" class="btn ghost" type="button" title="런처로 (MOTION ROOM)" aria-label="런처로 돌아가기">🏠 런처로</button>
       </div>
       <div class="cam-hint" id="camHint"></div>
       <div class="best-line" id="bestLine">🏆 최고 기록: <b>0</b>점</div>
@@ -3235,6 +3247,14 @@
   });
   $('rm-launcher').addEventListener('click', function () {
     if (G.state !== 'result') return;
+    goLauncher();
+  });
+  $('btn-launcher').addEventListener('click', function () {
+    ensureAudio(); sfxClick();
+    goLauncher();
+  });
+  $('btn-launcher-start').addEventListener('click', function () {
+    ensureAudio(); sfxClick();
     goLauncher();
   });
   $('btn-full-start').addEventListener('click', toggleFullscreen);
