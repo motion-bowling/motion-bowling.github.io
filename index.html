@@ -46,8 +46,14 @@
     background: #02060f;
   }
   #stage {
-    position: absolute; inset: 0; z-index: 0;
+    position: absolute; left: 0; right: 0; top: 0; height: 100%; z-index: 0;
+    overflow: hidden;
     touch-action: none; cursor: grab;
+  }
+  #stage::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: clamp(18px, 4vh, 44px);
+    background: linear-gradient(180deg, rgba(2, 6, 15, 0), rgba(2, 6, 15, 0.9));
+    pointer-events: none;
   }
   #stage:active { cursor: grabbing; }
   #scene { display: block; width: 100%; height: 100%; }
@@ -131,13 +137,18 @@
    * ------------------------------------------------------------------ */
   #bottomDock {
     position: absolute; left: 0; right: 0; bottom: 0; z-index: 20;
-    display: flex; flex-direction: column; gap: clamp(4px, 0.7vh, 8px);
-    padding: 0 clamp(6px, 1vw, 14px) calc(clamp(6px, 0.9vh, 10px) + env(safe-area-inset-bottom, 0px));
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas: "msg pip ." "sb sb sb";
+    align-items: center;
+    column-gap: clamp(6px, 1vw, 14px);
+    row-gap: clamp(3px, 0.5vh, 6px);
+    padding: clamp(3px, 0.5vh, 6px) clamp(6px, 1vw, 14px) calc(clamp(5px, 0.8vh, 9px) + env(safe-area-inset-bottom, 0px));
     pointer-events: none;
   }
-  #msgRow { display: flex; align-items: flex-end; justify-content: space-between; gap: clamp(6px, 1vw, 14px); }
+  #msgRow { grid-area: msg; justify-self: end; align-self: center; display: flex; align-items: flex-end; justify-content: flex-end; min-width: 0; width: 100%; }
   #msg {
-    flex: 1 1 auto; min-width: 0;
+    flex: 1 1 auto; min-width: 0; max-width: 100%;
     padding: clamp(5px, 0.8vh, 11px) clamp(8px, 1.4vw, 22px);
     border-radius: 14px;
     font-size: clamp(13px, 1.9vw, 30px); font-weight: 700; line-height: 1.22;
@@ -150,11 +161,17 @@
   #msg b { color: #ffffff; font-weight: 900; text-shadow: 0 0 16px rgba(60, 200, 255, 0.85); }
   #msg .msg-sub { display: block; font-size: 0.62em; font-weight: 600; color: #93b8dd; margin-top: 2px; }
 
+  /* Camera PiP dock: always screen-centred horizontally (grid column 2 of
+     #bottomDock with equal 1fr side columns, and centred column inside
+     #pipWrap), so aimX / message changes / turn changes never move it. */
   #pipWrap {
-    flex: 0 0 auto; width: clamp(92px, 11.5vw, 176px);
-    display: flex; flex-direction: column; gap: clamp(3px, 0.5vh, 6px); align-items: stretch;
+    grid-area: pip; justify-self: center; align-self: center;
+    width: clamp(250px, 27vw, 350px);
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center; column-gap: clamp(4px, 0.7vw, 10px);
+    pointer-events: none;
   }
-  #camAdjust { display: flex; flex-direction: column; gap: clamp(3px, 0.5vh, 6px); pointer-events: auto; }
+  #camAdjust { grid-column: 3; grid-row: 1; justify-self: start; width: 100%; display: flex; flex-direction: column; gap: clamp(2px, 0.4vh, 5px); pointer-events: auto; }
   .cam-btn {
     border: 0; cursor: pointer; font-weight: 800;
     border-radius: 10px;
@@ -173,7 +190,7 @@
     color: #03213c; background: linear-gradient(180deg, #a2f3ff, #2ec8ff);
     box-shadow: 0 0 0 1.5px rgba(170, 242, 255, 0.6) inset, 0 0 16px rgba(60, 200, 255, 0.55);
   }
-  #focusQuick { display: flex; flex-direction: column; gap: clamp(3px, 0.5vh, 6px); pointer-events: auto; }
+  #focusQuick { grid-column: 1; grid-row: 1; justify-self: end; width: 100%; display: flex; flex-direction: column; gap: clamp(2px, 0.4vh, 5px); pointer-events: auto; }
   .fq-row { display: flex; gap: 4px; }
   .fq-btn {
     min-width: 0; border: 0; cursor: pointer; font-weight: 800;
@@ -195,7 +212,8 @@
   }
   .fq-wide { width: 100%; }
   #pip {
-    width: 100%;
+    grid-column: 2; grid-row: 1; justify-self: center;
+    width: clamp(96px, 10vw, 132px);
     border-radius: 12px; overflow: hidden;
     box-shadow: 0 0 0 2px rgba(90, 220, 255, 0.62), 0 0 22px rgba(30, 160, 255, 0.5);
     background: #020814;
@@ -205,9 +223,10 @@
   #camVideo.swap { width: 75%; height: 133.3333%; }
   #pipCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .pip-cap {
-    font-size: clamp(8px, 0.92vw, 12px); line-height: 1.15; text-align: center;
+    font-size: clamp(8px, 0.85vw, 11px); line-height: 1.15; text-align: center;
     padding: 3px 3px; color: #bfe9ff; background: rgba(4, 16, 38, 0.94); font-weight: 700;
   }
+  .pip-cap > div:last-child { white-space: nowrap; }
   .pip-legend {
     display: flex; align-items: center; justify-content: center; gap: 5px;
     color: #9ec6e6; font-weight: 800; font-size: 0.92em; white-space: nowrap;
@@ -237,7 +256,7 @@
   }
   .pip-status.roll { color: #d8eeff; background: rgba(8, 26, 56, 0.86); }
 
-  #scoreboard { padding: clamp(3px, 0.5vh, 7px) clamp(4px, 0.6vw, 10px); border-radius: 14px; overflow: hidden; }
+  #scoreboard { grid-area: sb; width: 100%; padding: clamp(3px, 0.5vh, 7px) clamp(4px, 0.6vw, 10px); border-radius: 14px; overflow: hidden; }
   .sb-row {
     display: grid;
     grid-template-columns: var(--sbname, clamp(30px, 4vw, 60px)) repeat(10, minmax(0, 1fr));
@@ -438,6 +457,25 @@
     .seg { padding: 3px; gap: 3px; }
     .seg button { padding: 5px 8px; font-size: 12px; }
   }
+  @media (max-width: 720px) {
+    /* Portrait phones: message above the centred PiP, scoreboard below;
+       fixed message row height keeps the stage height steady across aim/roll. */
+    #bottomDock {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "msg" "pip" "sb";
+    }
+    #msgRow { justify-self: stretch; min-height: clamp(48px, 7.4vh, 66px); }
+    #msg { width: 100%; }
+    #pipWrap { width: min(344px, 100%); }
+  }
+
+  @media (max-height: 500px) {
+    #pipWrap { width: clamp(240px, 40vw, 320px); }
+    #pip { width: clamp(84px, 9vw, 104px); }
+    .pip-cap { padding: 2px 2px; font-size: 8px; }
+    .pip-legend { display: none; }
+  }
+
   @media (max-aspect-ratio: 3/4) {
     #turnBox { min-width: 0; }
     .tb-frame { margin-left: 0; width: 100%; }
@@ -571,28 +609,28 @@
   <div id="bottomDock" hidden>
     <div id="msgRow">
       <div id="msg"></div>
-      <div id="pipWrap">
-        <div id="focusQuick" hidden>
-          <div class="fq-row">
-            <button id="btn-dist-sofa" class="fq-btn" type="button" data-dist="sofa" aria-pressed="true">🛋 2.4m</button>
-            <button id="btn-dist-near" class="fq-btn" type="button" data-dist="near" aria-pressed="false">가까이</button>
-          </div>
-          <button id="btn-height" class="fq-btn fq-wide" type="button" aria-label="ROI 높이 조절">높이: 가운데</button>
+    </div>
+    <div id="pipWrap">
+      <div id="focusQuick" hidden>
+        <div class="fq-row">
+          <button id="btn-dist-sofa" class="fq-btn" type="button" data-dist="sofa" aria-pressed="true">🛋 2.4m</button>
+          <button id="btn-dist-near" class="fq-btn" type="button" data-dist="near" aria-pressed="false">가까이</button>
         </div>
-        <div id="camAdjust" hidden>
-          <button id="btn-rot" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <span id="rotDeg">0°</span></button>
-          <button id="btn-mirror" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
+        <button id="btn-height" class="fq-btn fq-wide" type="button" aria-label="ROI 높이 조절">높이: 가운데</button>
+      </div>
+      <div id="camAdjust" hidden>
+        <button id="btn-rot" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <span id="rotDeg">0°</span></button>
+        <button id="btn-mirror" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
+      </div>
+      <div id="pip" hidden>
+        <div class="pip-frame">
+          <video id="camVideo" playsinline muted autoplay></video>
+          <canvas id="pipCanvas" width="160" height="120"></canvas>
         </div>
-        <div id="pip" hidden>
-          <div class="pip-frame">
-            <video id="camVideo" playsinline muted autoplay></video>
-            <canvas id="pipCanvas" width="160" height="120"></canvas>
-          </div>
-          <div class="pip-cap">
-            <div class="pip-status wait" id="pipStatus" aria-live="polite">조준 중…</div>
-            <div class="pip-legend"><span class="lg lg-th"></span>흰 선 넘기면 발사!</div>
-            <div>🔒 기기 안에서만 분석</div>
-          </div>
+        <div class="pip-cap">
+          <div class="pip-status wait" id="pipStatus" aria-live="polite">조준 중…</div>
+          <div class="pip-legend"><span class="lg lg-th"></span>흰 선 넘기면 발사!</div>
+          <div>🔒 기기 안에서만 분석</div>
         </div>
       </div>
     </div>
@@ -772,14 +810,16 @@
    * a pixel counts as moved when |cur - prev| > pixThresh, and the throw
    * fires as soon as movedInROI / roiPixels >= throwRatio.
    * The ROI is the seated upper-body / both-hands zone so that at 2.4m
-   * the empty wall, ceiling and sofa no longer dilute the swing signal. */
+   * the empty wall, ceiling and sofa no longer dilute the swing signal.
+   * Thresholds are tuned for a one-arm upward swing seen from the sofa at
+   * 2.4m (about 1.8~4.0% of the ROI, ~120~260 px per frame). */
   var SENS = {
-    low:    { pixThresh: 32, throwRatio: 0.13,  threshold: 0.13,  aimGain: 0.85, aimSmooth: 0.16, swingGain: 1.15 },
-    normal: { pixThresh: 24, throwRatio: 0.085, threshold: 0.085, aimGain: 1.0,  aimSmooth: 0.22, swingGain: 1.0 },
-    high:   { pixThresh: 17, throwRatio: 0.055, threshold: 0.055, aimGain: 1.12, aimSmooth: 0.30, swingGain: 0.9 }
+    low:    { pixThresh: 24, throwRatio: 0.060, threshold: 0.060, aimGain: 0.85, aimSmooth: 0.16, swingGain: 1.15 },
+    normal: { pixThresh: 18, throwRatio: 0.035, threshold: 0.035, aimGain: 1.0,  aimSmooth: 0.22, swingGain: 1.0 },
+    high:   { pixThresh: 14, throwRatio: 0.020, threshold: 0.020, aimGain: 1.12, aimSmooth: 0.30, swingGain: 0.9 }
   };
   var MOTION_W = 160, MOTION_H = 120, MOTION_PIX = MOTION_W * MOTION_H;
-  var NOISE_FLOOR = 0.008;   // moved-pixel ratio (in ROI) below this is camera grain
+  var NOISE_FLOOR = 0.006;   // moved-pixel ratio (in ROI) below this is camera grain
   var COOLDOWN_MS = 600;     // no throw for 600ms after a rotate/mirror reset
   var GESTURE_FILL_MS = 1200;      // hold a hand-wave motion this long to trigger start / replay / launcher
   var RESULT_COOLDOWN_MS = 900;    // ignore motion right after the result screen opens (no accidental pick)
@@ -1261,6 +1301,7 @@
     syncCamAdjustUI();
     syncHandsFreeUI();
     updateMsg();
+    resize();
   }
 
   function updateMsg() {
@@ -2202,7 +2243,7 @@
   };
 
   function gestureThreshold() {
-    return Math.max(0.02, SENS[G.sens].throwRatio * 0.4);
+    return Math.max(0.012, SENS[G.sens].throwRatio * 0.45);
   }
 
   function sfxGestureGo() {
@@ -2487,19 +2528,33 @@
     var s = view.F / dz;
     return { x: view.cx + x * s, y: view.horizon + (CAM_Y - y) * s, s: s };
   }
+  function dockReserve() {
+    var d = $('bottomDock');
+    if (!d || d.hidden) return 0;
+    var r = d.getBoundingClientRect();
+    return Math.ceil(r.height || 0);
+  }
   function resize() {
     W = window.innerWidth;
-    H = window.innerHeight;
+    // The 3D lane view ends at the top of the bottom dock band so the
+    // screen-centred camera PiP never covers the ball or pin view.
+    var reserve = dockReserve();
+    H = Math.max(140, window.innerHeight - reserve);
     DPR = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(W * DPR);
     canvas.height = Math.round(H * DPR);
     canvas.style.width = W + 'px';
     canvas.style.height = H + 'px';
+    $('stage').style.height = H + 'px';
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     computeView();
   }
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', function () { setTimeout(resize, 140); });
+  if (window.ResizeObserver) {
+    var dockRO = new ResizeObserver(function () { resize(); });
+    dockRO.observe($('bottomDock'));
+  }
 
   function shakeScreen(mag, dur) {
     shake.mag = mag; shake.dur = dur; shake.t = dur;
