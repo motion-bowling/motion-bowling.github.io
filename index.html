@@ -442,6 +442,88 @@
     #turnBox { min-width: 0; }
     .tb-frame { margin-left: 0; width: 100%; }
   }
+
+  /* ------------------------------------------------------------------ *
+   *  Hands-free gestures (start wave / result pick)
+   * ------------------------------------------------------------------ */
+  .btn.primary.autostart-hint {
+    box-shadow: inset 0 0 0 2.5px rgba(255, 210, 63, 0.95), 0 10px 34px rgba(20, 160, 255, 0.45), 0 0 58px rgba(255, 210, 63, 0.65);
+    animation: pulseGlow 1.1s ease-in-out infinite;
+  }
+  #screen-start.cam-on .tagline { display: none; }
+  #screen-start.cam-on { padding-top: 8px; padding-bottom: 8px; }
+  #screen-start.cam-on .start-inner { padding-top: 4px; padding-bottom: 4px; }
+  #screen-start.cam-on .title { font-size: clamp(40px, 7.2vw, 96px); }
+  #screen-start.cam-on .logo-ball { font-size: clamp(32px, 5.2vh, 60px); }
+  #screen-start.cam-on .opt-row { margin-top: clamp(8px, 1.4vh, 16px); }
+  #screen-start.cam-on .privacy { margin-top: 4px; }
+  #screen-start.cam-on .howto { gap: 1px; line-height: 1.25; margin-top: 8px; }
+  #screen-start.cam-on .best-line { margin-top: 6px; }
+  #startWave.wave-card {
+    display: flex; align-items: center; gap: clamp(8px, 1vw, 14px);
+    width: min(560px, 100%);
+    margin-top: clamp(8px, 1.4vh, 16px);
+    padding: clamp(7px, 1vh, 11px) clamp(12px, 1.5vw, 18px);
+    border-radius: 16px;
+    background: rgba(6, 22, 52, 0.9);
+    box-shadow: 0 0 0 2px rgba(90, 220, 255, 0.5) inset, 0 0 22px rgba(30, 170, 255, 0.3);
+    text-align: left;
+    transition: box-shadow 0.12s ease;
+  }
+  #startWave.wave-card.hot {
+    box-shadow: 0 0 0 2.5px rgba(140, 250, 255, 0.98) inset, 0 0 34px rgba(40, 210, 255, 0.7);
+  }
+  #startWave .wave-body { flex: 1 1 auto; min-width: 0; }
+  #startWave .wave-title { font-size: clamp(13px, 1.45vw, 20px); font-weight: 900; color: #eafcff; white-space: nowrap; }
+  #startWave .wave-bar {
+    margin-top: 5px; width: 100%; height: clamp(7px, 0.85vw, 10px);
+    border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden;
+  }
+  #startWave .wave-bar i {
+    display: block; height: 100%; width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2f7bff, #22e4ff 60%, #a8f6ff);
+    box-shadow: 0 0 12px rgba(60, 220, 255, 0.8);
+    transition: width 0.06s linear;
+  }
+  #startWave .wave-state {
+    flex: 0 0 auto; max-width: 34%;
+    font-size: clamp(10px, 0.95vw, 13px); font-weight: 800; color: #9fc4e8; text-align: right; line-height: 1.25;
+  }
+  #startWave.hot .wave-state { color: #c9fbff; }
+
+  .res-motion { display: flex; gap: clamp(8px, 1.2vw, 16px); width: 100%; margin-top: 2px; }
+  .rm-btn {
+    flex: 1 1 0; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(4px, 0.7vh, 8px);
+    padding: clamp(9px, 1.4vh, 16px) clamp(8px, 1.2vw, 16px);
+    border: 0; border-radius: 18px; cursor: pointer;
+    background: rgba(8, 26, 60, 0.88);
+    box-shadow: 0 0 0 2px rgba(90, 200, 255, 0.45) inset;
+    transition: box-shadow 0.12s ease, opacity 0.2s ease, transform 0.12s ease;
+  }
+  .rm-btn .rm-label { font-size: clamp(15px, 1.85vw, 26px); font-weight: 900; color: #eefaff; white-space: nowrap; }
+  .rm-btn .rm-hint { font-size: clamp(10px, 0.95vw, 14px); font-weight: 700; color: #9fc4e8; text-align: center; line-height: 1.25; }
+  .rm-btn .rm-bar {
+    width: 100%; height: clamp(7px, 0.85vw, 11px);
+    border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden;
+  }
+  .rm-btn .rm-bar i {
+    display: block; height: 100%; width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2f7bff, #22e4ff 60%, #a8f6ff);
+    box-shadow: 0 0 12px rgba(60, 220, 255, 0.8);
+    transition: width 0.06s linear;
+  }
+  .rm-btn.hot {
+    box-shadow: 0 0 0 2.5px rgba(140, 250, 255, 0.98) inset, 0 0 28px rgba(40, 210, 255, 0.6);
+    transform: translateY(-1px);
+  }
+  .rm-btn.launch.hot {
+    box-shadow: 0 0 0 2.5px rgba(255, 210, 63, 0.95) inset, 0 0 28px rgba(255, 190, 40, 0.55);
+  }
+  .res-motion.off .rm-btn { opacity: 0.45; }
+  .res-motion.off .rm-btn .rm-label { color: #c6d8ee; }
 </style>
 </head>
 <body>
@@ -557,6 +639,14 @@
         </div>
       </div>
 
+      <div id="startWave" class="wave-card" hidden>
+        <div class="wave-body">
+          <div class="wave-title" id="startWaveTitle">✋ 손 흔들어 시작 (1.2초)</div>
+          <div class="wave-bar" id="startWaveBar" role="progressbar" aria-label="손 흔들어 시작 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="startWaveFill"></i></div>
+        </div>
+        <div class="wave-state" id="startWaveState">카메라 준비 중…</div>
+      </div>
+
       <div class="start-btns">
         <button id="btn-camera" class="btn primary" type="button">📷 카메라 모션 시작</button>
         <button id="btn-drag" class="btn secondary" type="button">👆 드래그·스페이스바 모드</button>
@@ -584,6 +674,18 @@
       <div id="resCards" class="res-cards"></div>
       <div id="resRecord" class="res-record" hidden>🏆 신기록!</div>
       <div id="resBest" class="res-best"></div>
+      <div id="resMotion" class="res-motion" hidden aria-label="모션으로 선택하기">
+        <button class="rm-btn rm-left" id="rm-again" type="button">
+          <div class="rm-label">🔄 다시 하기</div>
+          <div class="rm-bar" id="rmAgainBar" role="progressbar" aria-label="다시 하기 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="rmAgainFill"></i></div>
+          <div class="rm-hint" id="rmAgainHint">← 왼쪽에서 손 흔들기 (1.2초)</div>
+        </button>
+        <button class="rm-btn rm-right launch" id="rm-launcher" type="button">
+          <div class="rm-label">🏠 런처로</div>
+          <div class="rm-bar" id="rmLauncherBar" role="progressbar" aria-label="런처로 진행률" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="rmLauncherFill"></i></div>
+          <div class="rm-hint" id="rmLauncherHint">오른쪽에서 손 흔들기 (1.2초) →</div>
+        </button>
+      </div>
       <div class="res-actions">
         <button id="btn-again" class="btn primary" type="button">🔁 다시 하기</button>
         <button id="btn-to-menu" class="btn secondary" type="button">⚙️ 설정으로</button>
@@ -667,6 +769,10 @@
   var MOTION_W = 160, MOTION_H = 120, MOTION_PIX = MOTION_W * MOTION_H;
   var NOISE_FLOOR = 0.008;   // moved-pixel ratio (in ROI) below this is camera grain
   var COOLDOWN_MS = 600;     // no throw for 600ms after a rotate/mirror reset
+  var GESTURE_FILL_MS = 1200;      // hold a hand-wave motion this long to trigger start / replay / launcher
+  var RESULT_COOLDOWN_MS = 900;    // ignore motion right after the result screen opens (no accidental pick)
+  var GESTURE_HOLD_MS = 320;       // a motion frame keeps the gesture "active" this long (camera frames update slower than rAF)
+  var LAUNCHER_URL = 'https://motion-room.github.io/?autostart=1';
 
   /* Distance presets (focus ROI in normalized oriented-frame coords) */
   var DIST = {
@@ -1133,8 +1239,15 @@
     $('screen-pause').hidden = (s !== 'pause');
     var showPip = inPlay && G.input === 'camera' && cam.running && s !== 'pause';
     $('pip').hidden = !showPip;
+    if (s === 'menu') {
+      resetHandsFreeProgress();
+    } else if (s === 'result') {
+      resetHandsFreeProgress();
+      handsFree.resultCooldownUntil = performance.now() + RESULT_COOLDOWN_MS;
+    }
     if (s === 'menu' || s === 'result') { hideBanner(); }
     syncCamAdjustUI();
+    syncHandsFreeUI();
     updateMsg();
   }
 
@@ -1174,6 +1287,7 @@
     G.newRecord = false;
     G.lastThrow = null;
     G.aimX = 0;
+    resetHandsFreeProgress();
     saveSettings();
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     setupPins(true);
@@ -1346,7 +1460,7 @@
 
   function finishGame() {
     stopRollSound();
-    if (cam.running) cam.stop();
+    // Camera stays on through the result screen so replay / launcher can be picked hands-free.
     var scores = G.players.map(function (p) { return scoreGame(p.frames); });
     var totals = scores.map(function (s) { return s.total; });
     var maxScore = Math.max.apply(null, totals);
@@ -1380,7 +1494,7 @@
 
   function backToMenu() {
     stopRollSound();
-    cam.stop();
+    // Keep the camera running (when it was on) so the start screen keeps its hand-wave zone.
     G.ball.active = false;
     G.charging = false; G.drag = null;
     setState('menu');
@@ -1677,6 +1791,8 @@
         self.cx = 80; self.cxS = 80; self.cy = 60; self.cyS = 60;
         self.armed = false; self.cooldownUntil = 0; self.lastThrowAt = 0;
         self.statusKey = ''; self.statusText = ''; self.lastTrigger = null;
+        resetHandsFreeProgress();
+        syncHandsFreeUI();
         return true;
       }).catch(function (err) {
         self.errorMsg = cameraErrorText(err);
@@ -1696,6 +1812,8 @@
       this.ripples = [];
       var v = $('camVideo');
       try { v.srcObject = null; } catch (e) {}
+      resetHandsFreeProgress();
+      syncHandsFreeUI();
     }
   };
 
@@ -1721,6 +1839,9 @@
     cam.ratio = 0; cam.moved = 0; cam.energy = 0;
     cam.armed = false;
     cam.cooldownUntil = now + COOLDOWN_MS;
+    resetHandsFreeProgress();
+    if (G.state === 'menu') renderStartWave(false);
+    else if (G.state === 'result') renderResultMotion(now);
   }
 
   function applyCamView(resetMotion) {
@@ -2044,6 +2165,8 @@
     ensureAudio();
     if (G.state !== 'menu' && G.state !== 'result') return;
     if (cam.starting) return;
+    handsFree.autoBlocked = false;
+    syncHandsFreeUI();
     cam.starting = true;
     setBusy(true);
     var ok = false;
@@ -2054,6 +2177,277 @@
       showToast('📷 ' + cam.errorMsg + ' 드래그·스페이스바 모드로 바로 시작할게요.', 4200);
       startGame({ input: 'drag' });
     }
+  }
+
+  /* ================================================================== *
+   *  Hands-free gestures: start wave / result pick
+   * ================================================================== */
+  var handsFree = {
+    startMs: 0, leftMs: 0, rightMs: 0,
+    startRatio: 0, leftRatio: 0, rightRatio: 0,
+    resultCooldownUntil: 0, lastTrigger: null,
+    hotUntil: 0, hotSide: '', hotRatio: 0, autoBlocked: false, hot: ''
+  };
+
+  function gestureThreshold() {
+    return Math.max(0.02, SENS[G.sens].throwRatio * 0.4);
+  }
+
+  function sfxGestureGo() {
+    [392, 523.25, 659.25, 783.99].forEach(function (f, i) {
+      tone(f, i * 0.075, 0.34, 'triangle', 0.15);
+    });
+  }
+
+  function resetHandsFreeProgress() {
+    handsFree.startMs = 0;
+    handsFree.leftMs = 0;
+    handsFree.rightMs = 0;
+    handsFree.hotUntil = 0;
+    handsFree.hotSide = '';
+    handsFree.hot = '';
+  }
+
+  /* Runs while the camera is on at the start screen (menu) or the result screen.
+   * It measures binary-pixel motion inside the same focus ROI as the game, once for
+   * the whole ROI (start wave) and once for each left/right half (result pick). */
+  function analyzeHandsFree(dt, now) {
+    if (!cam.running) return;
+    var v = $('camVideo');
+    if (v.readyState < 2 || !v.videoWidth) return;
+    drawCameraFrame(camCtx, MOTION_W, MOTION_H, v);
+    var data = camCtx.getImageData(0, 0, MOTION_W, MOTION_H).data;
+    var cur = cam.cur, prev = cam.prev;
+    if (!cur || !prev) return;
+    var pixThresh = SENS[G.sens].pixThresh;
+    for (var i = 0, p = 0; i < MOTION_PIX; i++, p += 4) {
+      cur[i] = (data[p] * 77 + data[p + 1] * 150 + data[p + 2] * 29) >> 8;
+    }
+    var roi = getRoi();
+    var midX = Math.round((roi.px0 + roi.px1) / 2);
+    if (midX <= roi.px0) midX = roi.px0 + 1;
+    if (midX >= roi.px1) midX = roi.px1 - 1;
+    var leftArea = Math.max(1, (midX - roi.px0) * roi.h);
+    var rightArea = Math.max(1, (roi.px1 - midX) * roi.h);
+    var leftMoved = 0, rightMoved = 0;
+    if (cam.hasPrev) {
+      for (var y = roi.py0; y < roi.py1; y++) {
+        var row = y * MOTION_W;
+        for (var x = roi.px0; x < midX; x++) {
+          var d = cur[row + x] - prev[row + x];
+          if (d < 0) d = -d;
+          if (d > pixThresh) leftMoved++;
+        }
+        for (var x2 = midX; x2 < roi.px1; x2++) {
+          var d2 = cur[row + x2] - prev[row + x2];
+          if (d2 < 0) d2 = -d2;
+          if (d2 > pixThresh) rightMoved++;
+        }
+      }
+    } else {
+      cam.hasPrev = true;
+    }
+    cam.prev = cur; cam.cur = prev;
+    var allMoved = leftMoved + rightMoved;
+    cam.moved = allMoved;
+    cam.ratio = allMoved / roi.area;
+    cam.energy = cam.ratio;
+    handsFree.startRatio = cam.ratio;
+    handsFree.leftRatio = leftMoved / leftArea;
+    handsFree.rightRatio = rightMoved / rightArea;
+
+    var th = gestureThreshold();
+    var dtMs = dt * 1000;
+    if (G.state === 'menu') {
+      stepStartWave(dtMs, th, now);
+    } else if (G.state === 'result') {
+      stepResultMotion(dtMs, th, now);
+    }
+  }
+
+  function stepStartWave(dtMs, th, now) {
+    if (cam.ratio >= th) { handsFree.hotUntil = now + GESTURE_HOLD_MS; handsFree.hotRatio = cam.ratio; }
+    var hot = now < handsFree.hotUntil;
+    if (hot) handsFree.startMs = Math.min(GESTURE_FILL_MS, handsFree.startMs + dtMs);
+    else handsFree.startMs = Math.max(0, handsFree.startMs - dtMs * 1.6);
+    handsFree.hot = hot ? 'start' : '';
+    renderStartWave(hot);
+    if (handsFree.startMs >= GESTURE_FILL_MS) {
+      handsFree.lastTrigger = { type: 'start', at: now, ratio: handsFree.hotRatio, threshold: th };
+      handsFree.startMs = 0;
+      handsFree.hotUntil = 0;
+      handsFree.hot = '';
+      renderStartWave(false);
+      ensureAudio();
+      sfxGestureGo();
+      startGame({ input: 'camera' });
+    }
+  }
+
+  function stepResultMotion(dtMs, th, now) {
+    var cd = handsFree.resultCooldownUntil - now;
+    if (cd > 0) {
+      handsFree.leftMs = 0; handsFree.rightMs = 0; handsFree.hot = ''; handsFree.hotUntil = 0; handsFree.hotSide = '';
+      renderResultMotion(now);
+      return;
+    }
+    var lr = handsFree.leftRatio, rr = handsFree.rightRatio;
+    var rawSide = '';
+    if (lr >= th && lr > rr) rawSide = 'left';
+    else if (rr >= th && rr > lr) rawSide = 'right';
+    if (rawSide) {
+      handsFree.hotSide = rawSide;
+      handsFree.hotUntil = now + GESTURE_HOLD_MS;
+      handsFree.hotRatio = rawSide === 'left' ? lr : rr;
+    }
+    var active = now < handsFree.hotUntil && handsFree.hotSide;
+    if (active === 'left') {
+      handsFree.leftMs = Math.min(GESTURE_FILL_MS, handsFree.leftMs + dtMs);
+      handsFree.rightMs = Math.max(0, handsFree.rightMs - dtMs * 1.6);
+      handsFree.hot = 'left';
+    } else if (active === 'right') {
+      handsFree.rightMs = Math.min(GESTURE_FILL_MS, handsFree.rightMs + dtMs);
+      handsFree.leftMs = Math.max(0, handsFree.leftMs - dtMs * 1.6);
+      handsFree.hot = 'right';
+    } else {
+      handsFree.leftMs = Math.max(0, handsFree.leftMs - dtMs * 1.6);
+      handsFree.rightMs = Math.max(0, handsFree.rightMs - dtMs * 1.6);
+      handsFree.hot = '';
+      if (!active) { handsFree.hotUntil = 0; handsFree.hotSide = ''; }
+    }
+    renderResultMotion(now);
+    if (handsFree.leftMs >= GESTURE_FILL_MS) {
+      handsFree.lastTrigger = { type: 'replay', side: 'left', at: now, ratio: handsFree.hotRatio, threshold: th };
+      handsFree.leftMs = 0; handsFree.rightMs = 0; handsFree.hot = ''; handsFree.hotUntil = 0; handsFree.hotSide = '';
+      replayFromResult();
+    } else if (handsFree.rightMs >= GESTURE_FILL_MS) {
+      handsFree.lastTrigger = { type: 'launcher', side: 'right', at: now, ratio: handsFree.hotRatio, threshold: th };
+      handsFree.leftMs = 0; handsFree.rightMs = 0; handsFree.hot = ''; handsFree.hotUntil = 0; handsFree.hotSide = '';
+      goLauncher();
+    }
+  }
+
+  function replayFromResult() {
+    ensureAudio();
+    sfxGestureGo();
+    if (G.input === 'camera') {
+      if (cam.running) startGame({ input: 'camera' });
+      else startWithCamera();
+    } else {
+      startGame({ input: 'drag' });
+    }
+  }
+
+  function goLauncher() {
+    stopRollSound();
+    if (cam.running) cam.stop();
+    try { window.location.assign(LAUNCHER_URL); }
+    catch (e) { window.location.href = LAUNCHER_URL; }
+  }
+
+  function setBarFill(fillId, barId, pct) {
+    var f = $(fillId);
+    if (f) f.style.width = (pct * 100).toFixed(1) + '%';
+    var b = $(barId);
+    if (b) b.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
+  }
+
+  function renderStartWave(hot) {
+    var card = $('startWave');
+    if (!card) return;
+    var pct = clamp(handsFree.startMs / GESTURE_FILL_MS, 0, 1);
+    card.classList.toggle('hot', !!hot);
+    card.dataset.progress = String(Math.round(pct * 100));
+    card.dataset.hot = hot ? '1' : '0';
+    setBarFill('startWaveFill', 'startWaveBar', pct);
+    var st = $('startWaveState');
+    if (st) {
+      var txt = hot ? '감지! 계속 흔들어요' : (pct > 0 ? '조금만 더!' : '손을 흔들어 주세요');
+      if (st.textContent !== txt) st.textContent = txt;
+    }
+  }
+
+  function renderResultMotion(now) {
+    var rm = $('resMotion');
+    if (!rm) return;
+    var on = (G.state === 'result' && cam.running);
+    rm.classList.toggle('off', !on);
+    rm.dataset.motion = on ? 'on' : 'off';
+    var cd = on ? Math.max(0, handsFree.resultCooldownUntil - now) : 0;
+    rm.dataset.cooldownMs = String(Math.round(cd));
+    var lp = clamp(handsFree.leftMs / GESTURE_FILL_MS, 0, 1);
+    var rp = clamp(handsFree.rightMs / GESTURE_FILL_MS, 0, 1);
+    rm.dataset.leftProgress = String(Math.round(lp * 100));
+    rm.dataset.rightProgress = String(Math.round(rp * 100));
+    var lHot = on && cd <= 0 && handsFree.hot === 'left';
+    var rHot = on && cd <= 0 && handsFree.hot === 'right';
+    var lb = $('rm-again'), rb = $('rm-launcher');
+    if (lb) lb.classList.toggle('hot', lHot);
+    if (rb) rb.classList.toggle('hot', rHot);
+    setBarFill('rmAgainFill', 'rmAgainBar', lp);
+    setBarFill('rmLauncherFill', 'rmLauncherBar', rp);
+    var lh = $('rmAgainHint'), rh = $('rmLauncherHint');
+    var lTxt = '', rTxt = '';
+    if (!on) { lTxt = '카메라 모션 OFF'; rTxt = '카메라 모션 OFF'; }
+    else if (cd > 0) {
+      lTxt = '준비 중… (' + (cd / 1000).toFixed(1) + '초)';
+      rTxt = lTxt;
+    } else if (lHot) { lTxt = '계속 흔들어요!'; }
+    else if (rHot) { rTxt = '계속 흔들어요!'; }
+    if (on && cd <= 0) {
+      if (!lTxt) lTxt = lp > 0 ? '조금만 더!' : '← 왼쪽에서 손 흔들기 (1.2초)';
+      if (!rTxt) rTxt = rp > 0 ? '조금만 더!' : '오른쪽에서 손 흔들기 (1.2초) →';
+    }
+    if (lh && lh.textContent !== lTxt) lh.textContent = lTxt;
+    if (rh && rh.textContent !== rTxt) rh.textContent = rTxt;
+  }
+
+  function syncHandsFreeUI() {
+    var wave = $('startWave');
+    var menuCam = (G.state === 'menu' && cam.running);
+    if (wave) wave.hidden = !menuCam;
+    var ss = $('screen-start');
+    if (ss) ss.classList.toggle('cam-on', menuCam);
+    var rm = $('resMotion');
+    if (rm) rm.hidden = (G.state !== 'result');
+    var now = performance.now();
+    if (G.state === 'result') renderResultMotion(now);
+    else if (menuCam) renderStartWave(false);
+    refreshStartCamHint();
+    var camBtn = $('btn-camera');
+    if (camBtn) camBtn.classList.toggle('autostart-hint', !!handsFree.autoBlocked && G.state === 'menu' && !cam.running);
+  }
+
+  function refreshStartCamHint() {
+    var el = $('camHint');
+    if (!el) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+    if (cam.running && G.state === 'menu') {
+      el.textContent = '📷 카메라 모션 켜짐 — 손을 흔들면 시작! (버튼으로 바로 시작도 가능)';
+    } else if (handsFree.autoBlocked) {
+      el.textContent = '카메라 권한이 필요해요 — 📷 카메라 모션 시작 버튼을 한 번 눌러 주세요.';
+    } else {
+      el.textContent = '';
+    }
+  }
+
+  function tryAutoStartCamera() {
+    if (cam.running || cam.starting) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      handsFree.autoBlocked = true;
+      syncHandsFreeUI();
+      return;
+    }
+    cam.starting = true;
+    cam.start().then(function (ok) {
+      cam.starting = false;
+      handsFree.autoBlocked = !ok;
+      syncHandsFreeUI();
+    }).catch(function () {
+      cam.starting = false;
+      handsFree.autoBlocked = true;
+      syncHandsFreeUI();
+    });
   }
 
   /* ================================================================== *
@@ -2666,7 +3060,10 @@
     var now = performance.now();
     if (G.state !== 'pause') {
       updateGame(dt, now);
-      if (G.input === 'camera' && cam.running) analyzeCamera(dt, now);
+      if (cam.running) {
+        if (G.state === 'menu' || G.state === 'result') analyzeHandsFree(dt, now);
+        else if (G.input === 'camera') analyzeCamera(dt, now);
+      }
     }
     updateFx(dt);
     draw(now);
@@ -2821,10 +3218,24 @@
   $('btn-mirror').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfxClick(); });
   $('btn-mirror-start').addEventListener('click', function () { ensureAudio(); toggleCameraMirror(); sfxClick(); });
 
-  $('btn-camera').addEventListener('click', function () { startWithCamera(); });
+  $('btn-camera').addEventListener('click', function () {
+    handsFree.autoBlocked = false;
+    syncHandsFreeUI();
+    startWithCamera();
+  });
   $('btn-drag').addEventListener('click', function () {
     ensureAudio(); sfxClick();
+    if (cam.running) cam.stop();
+    handsFree.autoBlocked = false;
     startGame({ input: 'drag' });
+  });
+  $('rm-again').addEventListener('click', function () {
+    if (G.state !== 'result') return;
+    replayFromResult();
+  });
+  $('rm-launcher').addEventListener('click', function () {
+    if (G.state !== 'result') return;
+    goLauncher();
   });
   $('btn-full-start').addEventListener('click', toggleFullscreen);
   $('btn-full').addEventListener('click', toggleFullscreen);
@@ -2870,17 +3281,38 @@
           camera: { running: cam.running, status: cam.status, ratio: cam.ratio, moved: cam.moved, energy: cam.ratio, pixThresh: SENS[G.sens].pixThresh, throwRatio: SENS[G.sens].throwRatio, threshold: SENS[G.sens].throwRatio, dist: distKey, height: heightKey, roi: (function () { var r = getRoi(); return { key: r.key, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, px0: r.px0, px1: r.px1, py0: r.py0, py1: r.py1, w: r.w, h: r.h, area: r.area, share: r.share }; })(), cx: cam.cxS, cy: cam.cyS, armed: cam.armed, trail: cam.trail.length, ripples: cam.ripples.length, error: cam.errorMsg, rot: camRot, mirror: camMirror, cooldownMs: Math.max(0, cam.cooldownUntil - performance.now()), armInMs: Math.max(0, (G.armAt || 0) - performance.now()), lastThrowAt: cam.lastThrowAt, statusText: cam.statusText, lastTrigger: cam.lastTrigger, noiseFloor: NOISE_FLOOR, cooldownSetMs: COOLDOWN_MS },
           timeScale: G.timeScale,
           lastThrow: G.lastThrow,
-          pipVisible: !document.getElementById('pip').hidden
+          pipVisible: !document.getElementById('pip').hidden,
+          handsFree: {
+            startMs: handsFree.startMs, leftMs: handsFree.leftMs, rightMs: handsFree.rightMs,
+            fillMs: GESTURE_FILL_MS, cooldownMs: Math.max(0, handsFree.resultCooldownUntil - performance.now()),
+            resultCooldownSetMs: RESULT_COOLDOWN_MS,
+            startRatio: handsFree.startRatio, leftRatio: handsFree.leftRatio, rightRatio: handsFree.rightRatio,
+            threshold: gestureThreshold(), lastTrigger: handsFree.lastTrigger,
+            startVisible: !document.getElementById('startWave').hidden,
+            startProgress: document.getElementById('startWave').dataset.progress || '0',
+            startHot: document.getElementById('startWave').dataset.hot || '0',
+            resultVisible: !document.getElementById('resMotion').hidden,
+            resultMotion: document.getElementById('resMotion').dataset.motion || '',
+            resultCooldownMs: document.getElementById('resMotion').dataset.cooldownMs || '0',
+            leftProgress: document.getElementById('resMotion').dataset.leftProgress || '0',
+            rightProgress: document.getElementById('resMotion').dataset.rightProgress || '0',
+            autoBlocked: handsFree.autoBlocked,
+            launcherUrl: LAUNCHER_URL
+          }
         };
       },
       scoreGame: scoreGame,
       frameSymbols: frameSymbols,
       countMarks: countMarks,
       startGame: function (opts) { startGame(opts); },
+      finishGame: function () { finishGame(); },
+      backToMenu: function () { backToMenu(); },
       setAim: function (x) { G.aimX = clamp(x, -AIM_LIMIT, AIM_LIMIT); },
       throwBall: function (o) { return throwBall(o || {}); },
       setTimeScale: function (k) { G.timeScale = k; },
       camera: cam,
+      handsFree: handsFree,
+      gestureThreshold: gestureThreshold,
       sensTable: SENS,
       distTable: DIST,
       getRoi: getRoi,
@@ -2916,6 +3348,9 @@
     setState('menu');
     updateScoreboard();
     requestAnimationFrame(frame);
+    if (/[?&]autostart=1(&|$)/.test(location.search)) {
+      setTimeout(tryAutoStartCamera, 50);
+    }
   }
 
   init();
