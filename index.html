@@ -173,6 +173,27 @@
     color: #03213c; background: linear-gradient(180deg, #a2f3ff, #2ec8ff);
     box-shadow: 0 0 0 1.5px rgba(170, 242, 255, 0.6) inset, 0 0 16px rgba(60, 200, 255, 0.55);
   }
+  #focusQuick { display: flex; flex-direction: column; gap: clamp(3px, 0.5vh, 6px); pointer-events: auto; }
+  .fq-row { display: flex; gap: 4px; }
+  .fq-btn {
+    min-width: 0; border: 0; cursor: pointer; font-weight: 800;
+    border-radius: 10px; padding: clamp(4px, 0.6vh, 9px) 2px;
+    font-size: clamp(9px, 0.95vw, 15px);
+    color: #cfefff; background: rgba(8, 24, 54, 0.85);
+    box-shadow: 0 0 0 1.5px rgba(90, 190, 255, 0.45) inset, 0 4px 14px rgba(0, 0, 20, 0.5);
+    display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: transform 0.08s, background 0.15s, color 0.15s;
+    touch-action: manipulation;
+  }
+  .fq-row .fq-btn { flex: 1 1 0; }
+  .fq-btn:hover { background: rgba(16, 44, 96, 0.92); }
+  .fq-btn:active { transform: scale(0.95); }
+  .fq-btn.on {
+    color: #03213c; background: linear-gradient(180deg, #a2f3ff, #2ec8ff);
+    box-shadow: 0 0 0 1.5px rgba(170, 242, 255, 0.6) inset, 0 0 14px rgba(60, 200, 255, 0.5);
+  }
+  .fq-wide { width: 100%; }
   #pip {
     width: 100%;
     border-radius: 12px; overflow: hidden;
@@ -412,7 +433,10 @@
     .logo-ball { font-size: 30px; }
     .start-btns { margin-top: 8px; gap: 6px; }
     .btn { padding: 9px 18px; font-size: clamp(14px, 2.2vw, 20px); }
-    .opt-row { margin-top: 8px; }
+    .opt-row { margin-top: 8px; gap: 8px; }
+    .opt-label { font-size: 10px; }
+    .seg { padding: 3px; gap: 3px; }
+    .seg button { padding: 5px 8px; font-size: 12px; }
   }
   @media (max-aspect-ratio: 3/4) {
     #turnBox { min-width: 0; }
@@ -455,6 +479,13 @@
     <div id="msgRow">
       <div id="msg"></div>
       <div id="pipWrap">
+        <div id="focusQuick" hidden>
+          <div class="fq-row">
+            <button id="btn-dist-sofa" class="fq-btn" type="button" data-dist="sofa" aria-pressed="true">🛋 2.4m</button>
+            <button id="btn-dist-near" class="fq-btn" type="button" data-dist="near" aria-pressed="false">가까이</button>
+          </div>
+          <button id="btn-height" class="fq-btn fq-wide" type="button" aria-label="ROI 높이 조절">높이: 가운데</button>
+        </div>
         <div id="camAdjust" hidden>
           <button id="btn-rot" class="cam-btn" type="button" aria-label="카메라 화면 회전">↻ <span id="rotDeg">0°</span></button>
           <button id="btn-mirror" class="cam-btn on" type="button" aria-label="좌우 반전" aria-pressed="true">🪞 좌우 반전</button>
@@ -484,7 +515,7 @@
       <div class="logo-ball">🎳</div>
       <h1 class="title">모션 볼링</h1>
       <div class="subtitle">TV MOTION BOWLING</div>
-      <p class="tagline">소파에서 일어나 크게 스윙! TV 앞에서 온 가족이 즐기는 네온 볼링</p>
+      <p class="tagline">소파에 앉아 양손으로 스윙! TV 앞에서 온 가족이 즐기는 네온 볼링</p>
 
       <div class="opt-row">
         <div class="opt-group">
@@ -500,6 +531,21 @@
             <button type="button" data-sens="low">낮음</button>
             <button type="button" data-sens="normal" class="active">보통</button>
             <button type="button" data-sens="high">높음</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <div class="opt-label">카메라 거리</div>
+          <div class="seg" id="dist-options">
+            <button type="button" data-dist="sofa" class="active">🛋 소파 2.4m</button>
+            <button type="button" data-dist="near">가까이</button>
+          </div>
+        </div>
+        <div class="opt-group">
+          <div class="opt-label">ROI 높이</div>
+          <div class="seg" id="height-options">
+            <button type="button" data-height="up">위</button>
+            <button type="button" data-height="mid" class="active">가운데</button>
+            <button type="button" data-height="down">아래</button>
           </div>
         </div>
         <div class="opt-group">
@@ -523,7 +569,7 @@
       <div class="best-line" id="bestLine">🏆 최고 기록: <b>0</b>점</div>
 
       <div class="howto">
-        <span>📷 카메라 모드 — 손을 좌우로 움직여 조준 → 팔을 흔들면 바로 발사!</span>
+        <span>📷 카메라 모드 — 점선 프레임 안에서 양손을 좌우로 움직여 조준 → 팔을 흔들면 바로 발사!</span>
         <span>👆 드래그/키보드 — 화면을 위로 스와이프 · ←/→ 위치 · Space 길게→놓기 (↑ 빠른 투구)</span>
         <span>🎳 10프레임 정식 볼링 점수 — 스트라이크·스페어·10프레임 보너스 투구</span>
       </div>
@@ -608,17 +654,50 @@
   ];
   var PIN_DRAW_ORDER = [6, 7, 8, 9, 3, 4, 5, 1, 2, 0];
 
-  /* Pixel-ratio motion detection (same approach as motion-boxing):
+  /* Pixel-ratio motion detection inside a focus ROI:
    * a pixel counts as moved when |cur - prev| > pixThresh, and the throw
-   * fires as soon as moved / (160*120) >= throwRatio. */
+   * fires as soon as movedInROI / roiPixels >= throwRatio.
+   * The ROI is the seated upper-body / both-hands zone so that at 2.4m
+   * the empty wall, ceiling and sofa no longer dilute the swing signal. */
   var SENS = {
-    low:    { pixThresh: 32, throwRatio: 0.12,  threshold: 0.12,  aimGain: 0.85, aimSmooth: 0.16, swingGain: 1.15 },
-    normal: { pixThresh: 24, throwRatio: 0.075, threshold: 0.075, aimGain: 1.0,  aimSmooth: 0.22, swingGain: 1.0 },
-    high:   { pixThresh: 17, throwRatio: 0.045, threshold: 0.045, aimGain: 1.12, aimSmooth: 0.30, swingGain: 0.9 }
+    low:    { pixThresh: 32, throwRatio: 0.13,  threshold: 0.13,  aimGain: 0.85, aimSmooth: 0.16, swingGain: 1.15 },
+    normal: { pixThresh: 24, throwRatio: 0.085, threshold: 0.085, aimGain: 1.0,  aimSmooth: 0.22, swingGain: 1.0 },
+    high:   { pixThresh: 17, throwRatio: 0.055, threshold: 0.055, aimGain: 1.12, aimSmooth: 0.30, swingGain: 0.9 }
   };
   var MOTION_W = 160, MOTION_H = 120, MOTION_PIX = MOTION_W * MOTION_H;
-  var NOISE_FLOOR = 0.008;   // moved-pixel ratio below this is camera grain
+  var NOISE_FLOOR = 0.008;   // moved-pixel ratio (in ROI) below this is camera grain
   var COOLDOWN_MS = 600;     // no throw for 600ms after a rotate/mirror reset
+
+  /* Distance presets (focus ROI in normalized oriented-frame coords) */
+  var DIST = {
+    sofa: { label: '소파 2.4m', short: '2.4m 구역', x0: 0.20, x1: 0.80, y0: 0.25, y1: 0.82, heightShift: true },
+    near: { label: '가까이',   short: '가까이',    x0: 0.00, x1: 1.00, y0: 0.00, y1: 1.00, heightShift: false }
+  };
+  var HEIGHT_SHIFT = { up: -0.10, mid: 0, down: 0.10 };
+  var HEIGHT_LABEL = { up: '위', mid: '가운데', down: '아래' };
+  var HEIGHT_CYCLE = ['mid', 'up', 'down'];
+  var distKey = 'sofa';
+  var heightKey = 'mid';
+
+  function getRoi() {
+    var d = DIST[distKey] || DIST.sofa;
+    var shift = d.heightShift ? (HEIGHT_SHIFT[heightKey] || 0) : 0;
+    var y0 = d.y0 + shift, y1 = d.y1 + shift;
+    if (y0 < 0) { y1 -= y0; y0 = 0; }
+    if (y1 > 1) { y0 -= (y1 - 1); y1 = 1; }
+    if (y0 < 0) y0 = 0;
+    var px0 = Math.round(d.x0 * MOTION_W), px1 = Math.round(d.x1 * MOTION_W);
+    var py0 = Math.round(y0 * MOTION_H), py1 = Math.round(y1 * MOTION_H);
+    if (px1 <= px0) px1 = px0 + 1;
+    if (py1 <= py0) py1 = py0 + 1;
+    var w = px1 - px0, h = py1 - py0;
+    return {
+      key: distKey, height: heightKey, label: d.short,
+      x0: d.x0, y0: y0, x1: d.x1, y1: y1,
+      px0: px0, px1: px1, py0: py0, py1: py1,
+      w: w, h: h, area: w * h, share: (w * h) / MOTION_PIX
+    };
+  }
 
   /* Camera view transform (rotation 0/90/180/270 clockwise + horizontal mirror) */
   var CAM_ROTS = [0, 90, 180, 270];
@@ -1490,7 +1569,42 @@
   }
 
   function saveSettings() {
-    writeStore(LS_SETTINGS, JSON.stringify({ mode: G.mode, sens: G.sens, camRot: camRot, camMirror: camMirror }));
+    writeStore(LS_SETTINGS, JSON.stringify({ mode: G.mode, sens: G.sens, camRot: camRot, camMirror: camMirror, dist: distKey, height: heightKey }));
+  }
+  function syncFocusUI() {
+    var db = document.querySelectorAll('#dist-options button, #focusQuick [data-dist]');
+    for (var i = 0; i < db.length; i++) {
+      var on = db[i].getAttribute('data-dist') === distKey;
+      db[i].classList.toggle('active', on);
+      db[i].classList.toggle('on', on);
+      db[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var hb = document.querySelectorAll('#height-options button');
+    for (var j = 0; j < hb.length; j++) hb[j].classList.toggle('active', hb[j].getAttribute('data-height') === heightKey);
+    var hbtn = $('btn-height');
+    if (hbtn) {
+      var nearMode = distKey !== 'sofa';
+      hbtn.textContent = nearMode ? '높이: 전체' : ('높이: ' + (HEIGHT_LABEL[heightKey] || '가운데'));
+      hbtn.disabled = nearMode;
+      hbtn.style.opacity = nearMode ? '0.55' : '';
+    }
+  }
+  function setDist(key) {
+    if (!DIST[key] || distKey === key) return;
+    distKey = key;
+    if (cam.running) resetCamMotion();
+    saveSettings(); syncSettingsUI(); syncFocusUI();
+  }
+  function setHeight(key) {
+    if (HEIGHT_SHIFT[key] === undefined || heightKey === key) return;
+    heightKey = key;
+    if (cam.running) resetCamMotion();
+    saveSettings(); syncSettingsUI(); syncFocusUI();
+  }
+  function cycleHeight() {
+    if (distKey !== 'sofa') return;
+    var i = HEIGHT_CYCLE.indexOf(heightKey);
+    setHeight(HEIGHT_CYCLE[(i + 1) % HEIGHT_CYCLE.length]);
   }
   function syncSettingsUI() {
     var mb = document.querySelectorAll('#mode-options button');
@@ -1499,6 +1613,7 @@
     for (var j = 0; j < sb.length; j++) sb[j].classList.toggle('active', sb[j].getAttribute('data-sens') === G.sens);
     var rotBtn = $('btn-rot-start');
     if (rotBtn) rotBtn.classList.toggle('active', camRot !== 0);
+    syncFocusUI();
   }
 
   function setBusy(busy) {
@@ -1637,6 +1752,8 @@
     }
     var showAdjust = G.input === 'camera' && cam.running && (G.state === 'aim' || G.state === 'rolling' || G.state === 'settle');
     $('camAdjust').hidden = !showAdjust;
+    $('focusQuick').hidden = !showAdjust;
+    syncFocusUI();
   }
 
   function rotateCameraView() {
@@ -1688,16 +1805,20 @@
     }
 
     var moved = 0, ratio = 0;
+    var roi = getRoi();
+    cam.roi = roi;
     if (cam.hasPrev) {
       var sumX = 0, sumY = 0;
-      for (var y = 0, idx = 0; y < MOTION_H; y++) {
-        for (var x = 0; x < MOTION_W; x++, idx++) {
+      for (var y = roi.py0; y < roi.py1; y++) {
+        var row = y * MOTION_W;
+        for (var x = roi.px0; x < roi.px1; x++) {
+          var idx = row + x;
           var d = cur[idx] - prev[idx];
           if (d < 0) d = -d;
           if (d > pixThresh) { moved++; sumX += x; sumY += y; }
         }
       }
-      ratio = moved / MOTION_PIX;
+      ratio = moved / roi.area;
       cam.moved = moved;
       cam.ratio = ratio;
       cam.energy = ratio;
@@ -1758,6 +1879,8 @@
       cam.lastTrigger = {
         ratio: ratio, throwRatio: cfg.throwRatio, moved: moved, pixThresh: cfg.pixThresh,
         cx: cam.cxS, cy: cam.cyS, dxTot: dxTot, dxVel: dxVel,
+        dist: distKey, height: heightKey, roiArea: roi.area, roiShare: roi.share,
+        fullRatio: moved / MOTION_PIX, roiX: [roi.x0, roi.x1], roiY: [roi.y0, roi.y1],
         power: power, speed: speed, angle: angle, hook: hook, at: now
       };
       throwBall({ x: G.aimX, angle: angle, speed: speed, hook: hook, source: 'camera' });
@@ -1797,6 +1920,51 @@
     var dw = VW * scv, dh = VH * scv;
     var dx = (MOTION_W - dw) / 2, dy = (MOTION_H - dh) / 2;
     var cfg = SENS[G.sens];
+
+    // Focus ROI guide: clean cyan dashed frame + label over the PiP preview,
+    // using the same oriented-frame (rotate/mirror) mapping as ripples/trail.
+    var roi = getRoi();
+    var bx0 = dx + roi.x0 * dw, bx1 = dx + roi.x1 * dw;
+    var by0 = dy + roi.y0 * dh, by1 = dy + roi.y1 * dh;
+    if (bx1 > bx0 + 2 && by1 > by0 + 2) {
+      c.save();
+      if (distKey === 'sofa') {
+        c.fillStyle = 'rgba(2, 8, 20, 0.16)';
+        if (by0 > 0) c.fillRect(0, 0, MOTION_W, by0);
+        if (by1 < MOTION_H) c.fillRect(0, by1, MOTION_W, MOTION_H - by1);
+        if (bx0 > 0) c.fillRect(0, by0, bx0, by1 - by0);
+        if (bx1 < MOTION_W) c.fillRect(bx1, by0, MOTION_W - bx1, by1 - by0);
+      }
+      c.strokeStyle = 'rgba(150, 245, 255, 0.95)';
+      c.lineWidth = 1.4;
+      c.setLineDash([4, 3]);
+      c.shadowColor = 'rgba(40, 210, 255, 0.9)'; c.shadowBlur = 3;
+      c.strokeRect(bx0 + 0.7, by0 + 0.7, bx1 - bx0 - 1.4, by1 - by0 - 1.4);
+      c.setLineDash([]);
+      c.shadowBlur = 0;
+      // white corner ticks so the two-hand zone reads at a glance
+      var tk = Math.min(9, (bx1 - bx0) * 0.16, (by1 - by0) * 0.16);
+      c.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+      c.lineWidth = 1.6;
+      c.beginPath();
+      c.moveTo(bx0 + 1, by0 + 1 + tk); c.lineTo(bx0 + 1, by0 + 1); c.lineTo(bx0 + 1 + tk, by0 + 1);
+      c.moveTo(bx1 - 1 - tk, by0 + 1); c.lineTo(bx1 - 1, by0 + 1); c.lineTo(bx1 - 1, by0 + 1 + tk);
+      c.moveTo(bx1 - 1, by1 - 1 - tk); c.lineTo(bx1 - 1, by1 - 1); c.lineTo(bx1 - 1 - tk, by1 - 1);
+      c.moveTo(bx0 + 1 + tk, by1 - 1); c.lineTo(bx0 + 1, by1 - 1); c.lineTo(bx0 + 1, by1 - 1 - tk);
+      c.stroke();
+      // label chip (inside top-left of the box)
+      var lbl = distKey === 'sofa' ? '2.4m 구역' : '가까이';
+      c.font = 'bold 8px "Pretendard", "Apple SD Gothic Neo", sans-serif';
+      c.textAlign = 'left'; c.textBaseline = 'top';
+      var lw = c.measureText(lbl).width;
+      var lx = bx0 + 3, ly = by0 + 3;
+      if (ly + 11 > by1 - 1) ly = Math.max(0, by0 - 11);
+      c.fillStyle = 'rgba(3, 12, 28, 0.78)';
+      c.fillRect(lx - 1.5, ly - 1, lw + 5, 11);
+      c.fillStyle = '#c9fbff';
+      c.fillText(lbl, lx + 1, ly + 0.5);
+      c.restore();
+    }
 
     // Recent motion ripples: neon rings where movement was detected.
     for (var r = 0; r < cam.ripples.length; r++) {
@@ -2630,6 +2798,23 @@
     if (!s) return;
     G.sens = s; syncSettingsUI(); saveSettings(); ensureAudio(); sfxClick();
   });
+  $('dist-options').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    var d = b.getAttribute('data-dist');
+    if (!d) return;
+    ensureAudio(); sfxClick(); setDist(d);
+  });
+  $('height-options').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button') : null;
+    if (!b) return;
+    var h = b.getAttribute('data-height');
+    if (!h) return;
+    ensureAudio(); sfxClick(); setHeight(h);
+  });
+  $('btn-dist-sofa').addEventListener('click', function () { ensureAudio(); sfxClick(); setDist('sofa'); });
+  $('btn-dist-near').addEventListener('click', function () { ensureAudio(); sfxClick(); setDist('near'); });
+  $('btn-height').addEventListener('click', function () { ensureAudio(); sfxClick(); cycleHeight(); });
 
   $('btn-rot').addEventListener('click', function () { ensureAudio(); rotateCameraView(); sfxClick(); });
   $('btn-rot-start').addEventListener('click', function () { ensureAudio(); rotateCameraView(); sfxClick(); });
@@ -2682,7 +2867,7 @@
           players: G.players.map(function (p, i) { return { name: p.name, frames: p.frames.map(function (f) { return f.slice(); }), total: sc[i].total, cums: sc[i].cums.slice() }; }),
           best: G.best, newRecord: G.newRecord,
           banner: document.getElementById('banner').classList.contains('show') ? document.getElementById('banner').textContent : '',
-          camera: { running: cam.running, status: cam.status, ratio: cam.ratio, moved: cam.moved, energy: cam.ratio, pixThresh: SENS[G.sens].pixThresh, throwRatio: SENS[G.sens].throwRatio, threshold: SENS[G.sens].throwRatio, cx: cam.cxS, cy: cam.cyS, armed: cam.armed, trail: cam.trail.length, ripples: cam.ripples.length, error: cam.errorMsg, rot: camRot, mirror: camMirror, cooldownMs: Math.max(0, cam.cooldownUntil - performance.now()), armInMs: Math.max(0, (G.armAt || 0) - performance.now()), lastThrowAt: cam.lastThrowAt, statusText: cam.statusText, lastTrigger: cam.lastTrigger, noiseFloor: NOISE_FLOOR, cooldownSetMs: COOLDOWN_MS },
+          camera: { running: cam.running, status: cam.status, ratio: cam.ratio, moved: cam.moved, energy: cam.ratio, pixThresh: SENS[G.sens].pixThresh, throwRatio: SENS[G.sens].throwRatio, threshold: SENS[G.sens].throwRatio, dist: distKey, height: heightKey, roi: (function () { var r = getRoi(); return { key: r.key, x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, px0: r.px0, px1: r.px1, py0: r.py0, py1: r.py1, w: r.w, h: r.h, area: r.area, share: r.share }; })(), cx: cam.cxS, cy: cam.cyS, armed: cam.armed, trail: cam.trail.length, ripples: cam.ripples.length, error: cam.errorMsg, rot: camRot, mirror: camMirror, cooldownMs: Math.max(0, cam.cooldownUntil - performance.now()), armInMs: Math.max(0, (G.armAt || 0) - performance.now()), lastThrowAt: cam.lastThrowAt, statusText: cam.statusText, lastTrigger: cam.lastTrigger, noiseFloor: NOISE_FLOOR, cooldownSetMs: COOLDOWN_MS },
           timeScale: G.timeScale,
           lastThrow: G.lastThrow,
           pipVisible: !document.getElementById('pip').hidden
@@ -2697,6 +2882,8 @@
       setTimeScale: function (k) { G.timeScale = k; },
       camera: cam,
       sensTable: SENS,
+      distTable: DIST,
+      getRoi: getRoi,
       constants: { LANE_HALF: LANE_HALF, PIN_DECK_Z: PIN_DECK_Z, PIN_SP: PIN_SP, PIN_POS: PIN_POS, MOTION_W: MOTION_W, MOTION_H: MOTION_H, NOISE_FLOOR: NOISE_FLOOR, COOLDOWN_MS: COOLDOWN_MS }
     };
   }
@@ -2715,6 +2902,8 @@
         if (o.sens && SENS[o.sens]) G.sens = o.sens;
         if (CAM_ROTS.indexOf(Number(o.camRot)) >= 0) camRot = Number(o.camRot);
         if (typeof o.camMirror === 'boolean') camMirror = o.camMirror;
+        if (o.dist && DIST[o.dist]) distKey = o.dist;
+        if (o.height && HEIGHT_SHIFT[o.height] !== undefined) heightKey = o.height;
       } catch (e) {}
     }
     applyCamView(false);
